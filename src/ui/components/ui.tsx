@@ -42,7 +42,7 @@ export function Button({ variant = 'ghost', size = 'md', className = '', ...rest
 
 export function Chip({ active, className = '', children, ...rest }: React.ButtonHTMLAttributes<HTMLButtonElement> & { active?: boolean }) {
   return (
-    <button type="button" aria-pressed={active} className={`display h-11 shrink-0 rounded-md border px-3.5 text-[17px] font-bold transition ${active ? 'border-chalk bg-chalk text-ink' : 'border-line-2 text-ash-2 hover:border-ash hover:text-chalk'} ${className}`} {...rest}>
+    <button type="button" aria-pressed={rest.role ? undefined : active} className={`display h-11 shrink-0 rounded-md border px-3.5 text-[17px] font-bold transition ${active ? 'border-chalk bg-chalk text-ink' : 'border-line-2 text-ash-2 hover:border-ash hover:text-chalk'} ${className}`} {...rest}>
       {children}
     </button>
   );
