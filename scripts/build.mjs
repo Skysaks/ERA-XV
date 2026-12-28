@@ -39,6 +39,9 @@ await build({
   legalComments: 'none',
 });
 
+// Printed into the page: the club mark and the wordmark are on screen before the script has been read, exactly where Home puts them.
+const shell = '<main class="mx-auto w-full max-w-[560px] px-4 pb-10 pt-3 sm:px-5 lg:max-w-[1080px] lg:pt-6" aria-busy="true"><div class="flex min-h-12 items-center gap-1 pt-1 lg:gap-2"><svg viewBox="0 0 28 28" class="h-7 w-7" aria-hidden="true"><path d="M8 3v22M20 3v22M8 15h12" stroke="var(--color-brass)" stroke-width="2.6" stroke-linecap="round" fill="none"/><ellipse cx="14" cy="8.5" rx="3.2" ry="2" transform="rotate(-30 14 8.5)" fill="var(--color-chalk)"/></svg><span class="display text-[22px] font-black">ERA <span class="text-brass">XV</span></span></div><div class="touchlines mt-4 rounded-xl border border-line-2 bg-ink-2" style="height:380px"></div></main>';
+const settle = 'await new Promise((go) => { requestAnimationFrame(() => setTimeout(go)); setTimeout(go, 150); });\n';
 const fonts = readFileSync('assets/fonts.css', 'utf8');
 const css = readFileSync('build/app.css', 'utf8');
 const js = readFileSync('build/app.js', 'utf8').replace(/<\/script/gi, '<\\/script');
@@ -47,7 +50,7 @@ const head = `<title>ERA XV</title>
 <meta name="theme-color" content="#07110E">
 <style>${fonts}</style>
 <style>${css}</style>
-<div id="root"></div>
+<div id="root">${shell}</div>
 `;
 // CDN URLs follow the installed versions, and each script is pinned with SRI: a tampered CDN file is refused.
 const cdnScript = (pkg, file) =>
@@ -70,15 +73,15 @@ const standaloneCsp = [
   "form-action 'none'",
   "object-src 'none'",
 ].join('; ');
-writeFileSync('dist/era-xv.html', `${head}${cdn}<script>${js}</script>\n`);
+writeFileSync('dist/era-xv.html', `${head}${cdn}<script type="module">${settle}${js}</script>\n`);
 
 const reactUmd = readFileSync('node_modules/react/umd/react.production.min.js', 'utf8');
 const domUmd = readFileSync('node_modules/react-dom/umd/react-dom.production.min.js', 'utf8');
-const standalone = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="${standaloneCsp}"><meta name="referrer" content="no-referrer">${head.replace('<div id="root"></div>\n', '')}</head><body>
-<div id="root"></div>
+const standalone = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="${standaloneCsp}"><meta name="referrer" content="no-referrer">${head.replace(/<div id="root">[^]*$/, '')}</head><body>
+<div id="root">${shell}</div>
 <script>${reactUmd.replace(/<\/script/gi, '<\\/script')}</script>
 <script>${domUmd.replace(/<\/script/gi, '<\\/script')}</script>
-<script>${js}</script>
+<script type="module">${settle}${js}</script>
 </body></html>
 `;
 writeFileSync('dist/era-xv.standalone.html', standalone);

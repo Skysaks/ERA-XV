@@ -50,6 +50,8 @@ export interface Settings {
   motion: 'system' | 'full' | 'reduced';
   contrast: boolean;
   largeText: boolean;
+  /** offers and picks read aloud by the device's own voice */
+  voice: boolean;
   knowledge: Knowledge;
   mode: ModeId;
   plan: PlanId;
@@ -59,7 +61,7 @@ export interface Settings {
   nick?: string;
 }
 export const DEFAULT_SETTINGS: Settings = {
-  sim: 'live', hints: true, preview: true, resume: true, sound: false, haptics: true, motion: 'system', contrast: false, largeText: false,
+  sim: 'live', hints: true, preview: true, resume: true, sound: false, haptics: true, motion: 'system', contrast: false, largeText: false, voice: false,
   knowledge: 'standard', mode: 'classic', plan: 'balanced', ruleset: 'intl', name: '',
 };
 export const loadSettings = (): Settings => ({ ...DEFAULT_SETTINGS, ...load<Partial<Settings>>('settings', {}) });

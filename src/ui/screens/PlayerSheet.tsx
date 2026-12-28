@@ -6,6 +6,7 @@ import { dimName, natName, posName, posShort, roleName, teamLabel } from '../for
 import { fmtNumber, t } from '../i18n';
 import { loadLogs, loadPassport } from '../store';
 import { P } from '../game';
+import { g } from './extra/kit';
 import { profileFit } from '../../engine/team';
 
 export function PlayerSheet({ playerKey, onClose, hideRatings, draft, plan, onRole }: {
@@ -135,7 +136,7 @@ export function PlayerSheet({ playerKey, onClose, hideRatings, draft, plan, onRo
         </Disclosure>
         <div className="text-[13px] text-ash-2">
           {data.pp ? <p>{t('know.historyLine', { seen: data.pp[0], drafted: data.pp[1], skipped: data.pp[2] })}{data.bestWith !== null ? ` · ${t('know.historyBest', { n: data.bestWith })}` : ''}</p> : null}
-          <p className="mt-1 text-[12px] text-ash">{t('inspect.estimate')}</p>
+          <p className="mt-1 text-[12.5px] leading-snug">{g('note.how')} <span className="text-chalk">({g('note.trust')} {g(`note.${P(playerKey!).conf}`)})</span></p>
         </div>
       </div>
     </Sheet>

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ALL_PLAYERS, TEAMS, VERSIONS } from '../../data/index';
 import { UNIT_IDS, UNIT_SLOTS, type ModeId } from '../../engine/index';
-import { Button, Chip, IconArrow, IconBook, IconButton, IconGear, IconGrid, IconTrophy, IconUsers, LangSwitch, Ord, Screen } from '../components/ui';
+import { Button, Chip, IconArrow, IconBook, IconButton, IconGear, IconGrid, IconSearch, IconTrophy, IconUsers, LangSwitch, Ord, Screen } from '../components/ui';
 import { fmtDate, fmtNumber, t, type Lang } from '../i18n';
 import type { DailyView } from '../daily';
 import { g } from './extra/kit';
@@ -14,7 +14,7 @@ export interface HomeProps {
   daily: DailyView;
   weeklyName: string;
   toPlay: number;
-  onPlay: () => void; onChallenge: () => void; onClubhouse: () => void; onArchives: () => void; onExtra: () => void; onProfile: () => void;
+  onPlay: () => void; onChallenge: () => void; onClubhouse: () => void; onSearch: () => void; onArchives: () => void; onExtra: () => void; onProfile: () => void;
   onDaily: () => void; onDailyShare: () => void; onDailyPractice: () => void; onWeekly: () => void;
   onModes: () => void; onSchool: () => void; onSettings: () => void;
   onResume: () => void; onAbandon: () => void;
@@ -37,14 +37,19 @@ export function Home(p: HomeProps) {
   const shownMode = quickModes.includes(p.mode) ? p.mode : 'classic';
   const soloResume = p.resume && !(p.resume.daily && p.resume.official) ? p.resume : null;
   return (
-    <Screen>
-      <div className="flex items-center gap-2 pt-1">
+    <Screen className="lg:max-w-[1080px] lg:pt-6">
+      <div className="flex items-center gap-1 pt-1 lg:mb-3 lg:gap-2">
         <PostsMark />
         <span className="display min-w-0 flex-1 text-[22px] font-black">ERA <span className="text-brass">XV</span></span>
+        <button type="button" data-action="find" onClick={p.onSearch} aria-label={g('find.title')} title={g('find.title')} aria-keyshortcuts="Control+K /" className="flex h-11 min-w-11 items-center justify-center gap-2.5 rounded-lg text-ash-2 transition hover:text-chalk lg:border lg:border-line-2 lg:px-3.5">
+          <IconSearch className="h-[22px] w-[22px] lg:h-5 lg:w-5" /><span className="hidden text-[14px] lg:block" aria-hidden>{g('find.label')}</span><kbd className="mono hidden rounded-sm border border-line-2 px-1.5 text-[12px] text-ash lg:block" aria-hidden>/</kbd>
+        </button>
         <LangSwitch lang={p.lang} onChange={p.setLang} />
         <IconButton label={t('settings.title')} onClick={p.onSettings} className="-mr-2"><IconGear className="h-6 w-6" /></IconButton>
       </div>
 
+      <div className="lg:grid lg:grid-cols-[1.12fr_1fr] lg:gap-x-8">
+      <div>
       {soloResume ? <ResumeCard r={soloResume} onResume={p.onResume} onAbandon={p.onAbandon} /> : null}
 
       <header className="touchlines animate-rise mt-4 overflow-hidden rounded-xl border border-line-2 bg-ink-2 px-4 pb-4 pt-4 sm:px-6 sm:pt-6">
@@ -73,6 +78,8 @@ export function Home(p: HomeProps) {
       </div>
       <Button variant="primary" size="lg" className="mt-3 w-full" onClick={() => { if (!quickModes.includes(p.mode)) p.setMode('classic'); p.onPlay(); }}>{t('home2.play')} <IconArrow className="h-6 w-6" /></Button>
 
+      </div>
+      <div className="lg:pt-1">
       <DailyCard d={p.daily} resume={p.resume} onPlay={p.onDaily} onResume={p.onResume} onShare={p.onDailyShare} onPractice={p.onDailyPractice} />
 
       <Button variant="ivory" className="mt-3 w-full" onClick={p.onChallenge}>{t('home2.challenge')}</Button>
@@ -82,6 +89,10 @@ export function Home(p: HomeProps) {
         <IconArrow className="h-5 w-5 shrink-0 text-ash-2" />
       </button>
 
+      </div>
+      </div>
+
+      <div className="lg:mt-8 lg:grid lg:grid-cols-[1.12fr_1fr] lg:items-start lg:gap-x-8">
       <nav className="mt-5 grid grid-cols-1 gap-2 min-[360px]:grid-cols-3" aria-label={t('home.more')}>
         <HomeLink onClick={p.onClubhouse} icon={<IconUsers className="h-5 w-5" />} label={t('club.title')} sub={p.toPlay ? t('home3.toPlay', { n: p.toPlay }) : t('home3.clubSub')} badge={p.toPlay} />
         <HomeLink onClick={p.onArchives} icon={<IconGrid />} label={t('archives.title')} sub={t('home3.archivesSub')} />
@@ -92,6 +103,7 @@ export function Home(p: HomeProps) {
         <FootLink onClick={p.onWeekly} eyebrow={t('home3.weekly')} label={p.weeklyName} />
         <FootLink onClick={p.onModes} label={t('home.modes')} sub={t('home.modesSub')} />
         <FootLink onClick={p.onSchool} icon={<IconBook className="h-5 w-5" />} label={t('school.title')} sub={t('school.short')} />
+      </div>
       </div>
     </Screen>
   );

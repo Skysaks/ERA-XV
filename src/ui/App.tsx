@@ -2,7 +2,7 @@ import React, { Component, useCallback, useEffect, useMemo, useRef, useState } f
 import { PLAYER_BY_KEY, PLAYER_OF_THE_YEAR, TEAM_BY_ID, parseTitle, type PlayerEra } from '../data/index';
 import {
   MODES, ROUNDS, TOKEN_RE, ROOM_RE, byKey, compareDrafts, dailyDayOfSeed, decodeChallenge, newDraft, pickOption, replay, reroll, simMatch, sideFromProfile, simulateSeason,
-  teamProfile, verifyGame, weeklyFor, type ChallengeToken, type ModeId, type PlanId,
+  teamProfile, verifyGame, warmSides, weeklyFor, type ChallengeToken, type ModeId, type PlanId,
 } from '../engine/index';
 import { Confirm, ToastProvider, useToast, Button, Screen } from './components/ui';
 import { DailyCard } from './screens/Home';
@@ -38,9 +38,19 @@ import { Room } from './screens/Room';
 import { kindOfCode, type RoomKind } from './room/transport';
 import { teamLabel } from './format';
 import { haptic, setFeel, tone } from './feel';
+import { Palette } from './screens/Palette';
+import { useScreenFocus } from '../shell/a11y';
+import { whenIdle } from '../shell/slices';
+import { sheetHandled } from '../shell/history';
+import { readCommand, readOptions, tellHost, watchHeight } from '../shell/embed';
+import { MODE_ORDER } from '../engine/index';
 
 type ScreenId = 'home' | 'modes' | 'clubhouse' | 'draft' | 'xv' | 'plan' | 'sim' | 'result' | 'analysis' | 'challenge' | 'challengeDetail' | 'challenges'
   | 'profile' | 'archives' | 'extra' | 'school' | 'settings' | 'room' | 'notice';
+
+/** How far each screen sits from Home: decides which way the next one comes in. */
+const DEPTH: Record<ScreenId, number> = { home: 0, modes: 1, clubhouse: 1, archives: 1, profile: 1, school: 1, settings: 1, extra: 2, challenges: 2, notice: 1, challenge: 1, challengeDetail: 3, room: 2, draft: 2, xv: 3, plan: 4, sim: 5, result: 6, analysis: 7 };
+const HOST = 'era-xv';
 
 const baseUrl = () => { try { return window.location.href.split('#')[0]; } catch { return ''; } };
 /** links meant for other people: the artifact's own claude.ai address when the page runs framed inside it */
@@ -81,8 +91,9 @@ interface Pending { t: ChallengeToken; raw: string; prev?: ChallengeRec; daily: 
 
 function Game() {
   const toast = useToast();
-  const [settings, setSettings] = useState<Settings>(() => loadSettings());
-  const [lang, setLangState] = useState<Lang>(() => { const l = loadSettings().lang ?? detectLang(); setLang(l); return l; });
+  const options = useMemo(() => readOptions(window.location.search), []);
+  const [settings, setSettings] = useState<Settings>(() => ({ ...loadSettings(), ...(options.motion ? { motion: options.motion } : {}), ...(options.contrast ? { contrast: true } : {}), ...(options.largeText ? { largeText: true } : {}) }));
+  const [lang, setLangState] = useState<Lang>(() => { const l = options.lang ?? loadSettings().lang ?? detectLang(); setLang(l); return l; });
   const nick = useMemo(() => settings.nick || roomNick(), []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!settings.nick) setSettings((s) => ({ ...s, nick })); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [screen, setScreen] = useState<ScreenId>('home');
@@ -111,6 +122,8 @@ function Game() {
   // settings → document
   useEffect(() => {
     const el = document.documentElement;
+    el.lang = lang;
+    if (options.embedded) el.dataset.embed = '';
     el.dataset.contrast = settings.contrast ? 'high' : '';
     el.dataset.text = settings.largeText ? 'large' : '';
     el.dataset.motion = settings.motion;
@@ -336,6 +349,87 @@ function Game() {
   const resumeInfo = useMemo(() => describe(), [screen, tick]); // eslint-disable-line react-hooks/exhaustive-deps
   const daily = useMemo(() => dailyView(), [screen, tick]); // eslint-disable-line react-hooks/exhaustive-deps
   const toPlay = useMemo(() => challengeCounts().toPlay, [screen, tick]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* ---------------------------------------------------------- search */
+  const [find, setFind] = useState(false);
+  const canFind = screen !== 'room' && screen !== 'draft'; // during a draft it would show hidden ratings
+  useEffect(() => {
+    if (!canFind) return;
+    const onKey = (e: KeyboardEvent) => {
+      const typing = e.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
+      if (((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') || (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey)) { e.preventDefault(); setFind(true); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [canFind]);
+  // while the first picks are being thought over, the league's 202 best fifteens get ready
+  useEffect(() => (screen === 'draft' || screen === 'extra' ? whenIdle(warmSides()) : undefined), [screen]);
+  const [archivesSide, setArchivesSide] = useState<string | undefined>();
+  const openArchives = (from: ScreenId, side?: string) => { setArchivesFrom(from); setArchivesSide(side); setScreen('archives'); };
+  useScreenFocus(screen === 'extra' ? `extra-${extra.stack.length}-${extra.stack[extra.stack.length - 1].id}` : screen, screen === 'extra' ? 1 + extra.stack.length : DEPTH[screen]);
+
+  /* ---------------------------------------------------------- the browser's own Back button */
+  const goBack = () => {
+    switch (screen) {
+      case 'extra': return backExtra();
+      case 'archives': return setScreen(archivesFrom);
+      case 'plan': return setScreen('xv');
+      case 'sim': return setScreen('result');
+      case 'analysis': return setScreen('result');
+      case 'challenges': return setScreen('clubhouse');
+      case 'challengeDetail': return setScreen('challenges');
+      case 'home': return;
+      default: return goHome();
+    }
+  };
+  const back = useRef(goBack);
+  useEffect(() => { back.current = goBack; });
+  const at = useRef(screen);
+  at.current = screen;
+  const leaving = useRef(false);
+  const marked = () => { try { return (window.history.state as { eraxv?: 1 } | null)?.eraxv === 1; } catch { return false; } };
+  const mark = () => { try { if (marked()) return; if (window.history.state) window.history.replaceState({ eraxv: 1 }, ''); else window.history.pushState({ eraxv: 1 }, ''); } catch { /* sandboxed */ } };
+  useEffect(() => {
+    if (screen !== 'home') mark();
+    else if (marked()) { leaving.current = true; try { window.history.back(); } catch { leaving.current = false; } } // home by a button: drop our entry
+  }, [screen]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const onPop = () => {
+      if (leaving.current) { leaving.current = false; return; }
+      if (!sheetHandled()) {
+        if (at.current === 'home') return;
+        back.current();
+      }
+      setTimeout(() => { if (at.current !== 'home') mark(); }, 0);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* ---------------------------------------------------------- inside another site (docs/INTEGRATION.md) */
+  const command = useRef<(c: NonNullable<ReturnType<typeof readCommand>>) => void>(() => {});
+  useEffect(() => {
+    command.current = (c) => {
+      if (c.type === 'lang') changeLang(c.lang);
+      else if (c.type === 'home') goHome();
+      else if (screen !== 'room') start(c.mode && (MODE_ORDER as string[]).includes(c.mode) && !MODES[c.mode as ModeId].live ? (c.mode as ModeId) : modeChoice);
+    };
+  });
+  useEffect(() => {
+    if (window.parent === window) return;
+    const onMessage = (e: MessageEvent) => { if (e.source !== window.parent) return; const c = readCommand(e.data, HOST); if (c) command.current(c); };
+    window.addEventListener('message', onMessage);
+    const stop = options.embedded ? watchHeight(HOST) : undefined;
+    tellHost(HOST, { type: 'ready' });
+    return () => { window.removeEventListener('message', onMessage); stop?.(); };
+  }, [options]);
+  useEffect(() => { if (options.mode) command.current({ type: 'start', mode: options.mode }); }, [options]); // a shortcut or a host page asked for a mode
+  useEffect(() => tellHost(HOST, { type: 'screen', screen }), [screen]);
+  useEffect(() => {
+    if (screen !== 'result' || !result) return;
+    tellHost(HOST, { type: 'result', points: result.points, max: result.max, fit: result.prof.fit, ...(result.season ? { wins: result.season.w, draws: result.season.d, losses: result.season.l, position: result.season.position } : {}) });
+  }, [screen, result]);
+
   const hideRatings = session ? !!MODES[session.state.cfg.mode].hideRatings : false;
   const vsLabel = session?.challenge ? t('draft.vsLabel', { name: session.challenge.name || t('draft.friend') }) : session?.daily ? (session.official ? t('result.dailyOfficial') : t('result.dailyCasual')) : undefined;
   const dailyActions = { onPlay: () => start('daily'), onResume: resume, onShare: shareDaily, onPractice: () => start('daily') };
@@ -348,7 +442,7 @@ function Game() {
         <Home lang={lang} setLang={changeLang} mode={modeChoice} setMode={(m) => { setModeChoice(m); setSettings({ ...settings, mode: m }); track('mode_selected', { mode: m }); }}
           resume={resumeInfo} daily={daily} weeklyName={t(`weekly.${weeklyFor(new Date()).id}.name`)} toPlay={toPlay}
           onPlay={() => start(modeChoice)} onChallenge={() => start('classic', undefined, { intent: 'challenge' })} onClubhouse={() => setScreen('clubhouse')}
-          onArchives={() => { setArchivesFrom('home'); setScreen('archives'); }} onExtra={() => openExtra({ id: 'hub' }, 'home')} onProfile={() => { setProfileTab('stats'); setScreen('profile'); }}
+          onArchives={() => openArchives('home')} onSearch={() => setFind(true)} onExtra={() => openExtra({ id: 'hub' }, 'home')} onProfile={() => { setProfileTab('stats'); setScreen('profile'); }}
           onDaily={dailyActions.onPlay} onDailyShare={shareDaily} onDailyPractice={dailyActions.onPractice} onWeekly={() => start('weekly')}
           onModes={() => setScreen('modes')} onSchool={() => { setSchoolFocus(undefined); setScreen('school'); }} onSettings={() => setScreen('settings')}
           onResume={resume} onAbandon={abandon} />
@@ -415,10 +509,10 @@ function Game() {
       view = <Profile key={profileTab} initial={profileTab} onBack={() => setScreen('home')} onOpenGame={(l: GameLog) => openPast(l.token, { daily: l.daily, official: l.official })} />;
       break;
     case 'archives':
-      view = <Archives onBack={() => setScreen(archivesFrom)} onInspect={setInspect} onClash={(id) => { if (archivesFrom === 'extra') { goExtra({ id: 'clash', b: id }); setScreen('extra'); } else openExtra({ id: 'clash', b: id }, 'archives'); }} />;
+      view = <Archives key={archivesSide ?? 'all'} side={archivesSide} onBack={() => setScreen(archivesFrom)} onInspect={setInspect} onClash={(id) => { if (archivesFrom === 'extra') { goExtra({ id: 'clash', b: id }); setScreen('extra'); } else openExtra({ id: 'clash', b: id }, 'archives'); }} />;
       break;
     case 'extra':
-      view = <Extra key={extra.stack.length} screen={extra.stack[extra.stack.length - 1]} go={goExtra} onBack={backExtra} mine={extra.mine ?? myLast} today={todayKey()} onArchives={() => { setArchivesFrom('extra'); setScreen('archives'); }} onInspect={setInspect} />;
+      view = <Extra key={extra.stack.length} screen={extra.stack[extra.stack.length - 1]} go={goExtra} onBack={backExtra} mine={extra.mine ?? myLast} today={todayKey()} onArchives={() => openArchives('extra')} onPlayToken={openToken} onInspect={setInspect} />;
       break;
     case 'school':
       view = <School onBack={() => setScreen('home')} focus={schoolFocus} />;
@@ -442,6 +536,11 @@ function Game() {
         onRole={(r) => { setInspect(null); setSchoolFocus(r); setScreen('school'); }} />
       <Confirm open={confirm} title={t('nav.confirmDraft')} body={session?.daily && session.official ? t('nav.confirmDaily') : t('nav.confirmDraftBody')} stay={t('nav.stay')} leave={t('nav.leave')}
         onStay={() => setConfirm(false)} onLeave={() => { setConfirm(false); setScreen('home'); }} />
+      {find && canFind ? (
+        <Palette onClose={() => setFind(false)} settings={settings} onSettings={(p) => setSettings((s) => ({ ...s, ...p }))} lang={lang} setLang={changeLang}
+          onMode={(m) => { if (m === 'classic' || m === 'iq') setModeChoice(m); start(m); }} onExtra={(x) => openExtra(x, 'home')} onPlayer={setInspect} onSide={(id) => openArchives('home', id)}
+          onOpen={(s) => { if (s === 'archives') openArchives('home'); else if (s === 'profile') { setProfileTab('stats'); setScreen('profile'); } else setScreen(s); }} />
+      ) : null}
       {shareFor ? <ShareSheet open kind={shareFor.kind} onClose={() => setShareFor(null)} result={shareFor.result} name={settings.name} buildUrl={buildUrl} onName={setName} /> : null}
     </div>
   );

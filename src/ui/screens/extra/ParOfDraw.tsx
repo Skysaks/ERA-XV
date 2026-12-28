@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { MODES, byKey } from '../../../engine/index';
-import { parOfDraw, type Par } from '../../../games/par';
+import { parSteps, type Par } from '../../../games/par';
+import { inSlices } from '../../../shell/slices';
 import { Pitch } from '../../components/Pitch';
 import type { GameResult } from '../../game';
 import { g } from './kit';
@@ -15,9 +16,10 @@ export function ParOfDraw({ result, onCup }: { result: GameResult; onCup: () => 
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!measurable) return;
-    // a short search: after the score is on screen, never before
-    const h = setTimeout(() => setPar(parOfDraw(state, lineup, plan)), 500);
-    return () => clearTimeout(h);
+    // after the score is on screen, and in slices: scrolling never waits for it
+    let stop = () => {};
+    const h = setTimeout(() => { stop = inSlices(parSteps(state, lineup, plan), setPar); }, 500);
+    return () => { clearTimeout(h); stop(); };
   }, [measurable, state, lineup, plan]);
   return (
     <section className="mt-5 rounded-xl border border-line bg-ink-2 px-4 py-3" aria-busy={measurable && !par}>

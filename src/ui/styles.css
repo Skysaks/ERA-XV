@@ -53,6 +53,11 @@
 /* unlayered on purpose: beats the host page reset (light background, 14px system font) */
 :root { color-scheme: dark; }
 html, body { height: 100%; }
+/* inside another site the frame takes the height of the game, not the other way round */
+html[data-embed], html[data-embed] body { height: auto; }
+html[data-embed] #root { min-height: 0; }
+button, a, summary { touch-action: manipulation; }
+body { overscroll-behavior: none; }
 body {
   margin: 0;
   background: var(--color-ink);
@@ -91,7 +96,15 @@ body {
 
 /* accessibility settings */
 html[data-contrast="high"] { --color-ash: #c3c6bd; --color-ash-2: #e3ddcf; --color-line: #4a5a51; --color-loss: #ff8a83; }
-html[data-text="large"] { font-size: 112.5%; }
+/* sizes are set in px: the whole page grows, and the layout follows */
+html[data-text="large"] #root { zoom: 1.12; }
+/* the title that takes the focus after a change of screen is a place, not a control */
+h1:focus, main:focus { outline: none; }
+/* screens arrive from the side you are heading to; transform and opacity only */
+html[data-nav="forward"] main { animation: screen-in 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+html[data-nav="back"] main { animation: screen-back 0.18s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+@keyframes screen-in { from { opacity: 0.001; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+@keyframes screen-back { from { opacity: 0.001; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
 html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-motion="reduced"] *::after {
   animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important;
 }

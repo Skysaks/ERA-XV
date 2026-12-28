@@ -26,6 +26,11 @@ export function teamSide(t: TeamEra) {
   return v;
 }
 
+/** Picks every side's best fifteen ahead of the first season, one at a time. */
+export function* warmSides(engine: number = ENGINE_VERSION): Generator<undefined, void> {
+  for (const t of teamsFor(engine)) { teamSide(t); yield; }
+}
+
 /** Opponent strength ranking (cached). */
 const RANKED = new Map<number, TeamEra[]>();
 export function rankedTeams(engine: number = ENGINE_VERSION): TeamEra[] {

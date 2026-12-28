@@ -7,6 +7,7 @@ import { loadExtra, saveExtra, streak, type ExtraStore } from '../../../games/st
 import { fmtNumber } from '../../i18n';
 import { Clash } from './Clash';
 import { Cup } from './Cup';
+import { DoubleGame } from './Double';
 import { DynastyGame } from './Dynasty';
 import { Mystery } from './Mystery';
 import { Tee } from './Tee';
@@ -17,10 +18,10 @@ export type { ExtraScreen } from './kit';
 export { ParOfDraw } from './ParOfDraw';
 
 /** THIRD HALF: everything there is to play once the draft is done. */
-export function Extra({ screen, go, onBack, mine, today, onArchives, onInspect }: {
+export function Extra({ screen, go, onBack, mine, today, onArchives, onInspect, onPlayToken }: {
   screen: ExtraScreen; go: (s: ExtraScreen) => void; onBack: () => void;
   /** the last finished fifteen on this device */
-  mine: Fifteen | null; today: string; onArchives: () => void; onInspect: (key: string) => void;
+  mine: Fifteen | null; today: string; onArchives: () => void; onInspect: (key: string) => void; onPlayToken: (token: string) => void;
 }) {
   const [store, setStore] = useState<ExtraStore>(loadExtra);
   const update = useCallback((fn: (s: ExtraStore) => ExtraStore) => setStore((prev) => { const next = fn(prev); saveExtra(next); return next; }), []);
@@ -30,6 +31,7 @@ export function Extra({ screen, go, onBack, mine, today, onArchives, onInspect }
     case 'mystery': return <Mystery {...common} onInspect={onInspect} />;
     case 'tee': return <Tee {...common} />;
     case 'dynasty': return <DynastyGame {...common} onInspect={onInspect} />;
+    case 'double': return <DoubleGame onBack={onBack} onPlay={onPlayToken} />;
     case 'cup': return <Cup {...common} />;
     case 'clash': return <Clash {...common} b={screen.b} />;
   }
@@ -48,6 +50,7 @@ export function Extra({ screen, go, onBack, mine, today, onArchives, onInspect }
       <div className="grid divide-y divide-line border-y border-line sm:grid-cols-2 sm:gap-x-8 sm:divide-y-0 sm:border-0">
         <NavRow id="dynasty" title={g('dynasty.name')} sub={g('dynasty.tag')} onClick={() => go({ id: 'dynasty' })}
           note={running ? g('dynasty.resume', { cycle: g(`cycle.${CYCLES[running.cycle].id}` as GameKey) }) : store.dynasty.best ? g('hub.best', { n: store.dynasty.best }) : undefined} />
+        <NavRow id="double" title={g('double.name')} sub={g('double.tag')} onClick={() => go({ id: 'double' })} />
         <NavRow id="cup" title={g('cup.name')} sub={g('cup.tag')} onClick={() => go({ id: 'cup' })} note={store.cup.best >= 0 ? g(`cup.out${store.cup.best}` as GameKey) : undefined} />
         <NavRow id="clash" title={g('clash.name')} sub={g('clash.tag')} onClick={() => go({ id: 'clash' })} />
         <NavRow id="archives" title={g('archives.name')} sub={g('archives.tag', { p: fmtNumber(VERSIONS.size), e: fmtNumber(TEAMS.length) })} onClick={onArchives} />

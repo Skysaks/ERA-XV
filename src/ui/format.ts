@@ -1,5 +1,5 @@
 import type { PlayerEra, TeamEra } from '../data/schema';
-import { TEAM_BY_ID } from '../data/index';
+import { TEAM_BY_ID, rootId } from '../data/index';
 import type { Dim, Pos, Role } from '../engine/rugby';
 import { SLOTS } from '../engine/rugby';
 import { fmtNumber, has, t } from './i18n';
@@ -12,7 +12,7 @@ export const roleName = (r: Role) => t(`role.${r}`);
 export const dimName = (d: Dim) => t(`dim.${d}`);
 export const dimShort = (d: Dim) => t(`dimShort.${d}`);
 export const natName = (c: string) => (has(`nat.${c}`) ? t(`nat.${c}`) : c);
-export const teamName = (tm: TeamEra) => (has(`teamEra.${tm.id}`) ? t(`teamEra.${tm.id}`) : has(`team.${tm.team}`) ? t(`team.${tm.team}`) : tm.name);
+export const teamName = (tm: TeamEra) => (has(`teamEra.${rootId(tm.id)}`) ? t(`teamEra.${rootId(tm.id)}`) : has(`team.${tm.team}`) ? t(`team.${tm.team}`) : tm.name);
 export const teamLabel = (tm: TeamEra) => `${teamName(tm)} ${tm.era}`;
 export const teamOfPlayer = (p: PlayerEra) => TEAM_BY_ID.get(p.teamEra)!;
 export const upper = (s: string) => s.toLocaleUpperCase();

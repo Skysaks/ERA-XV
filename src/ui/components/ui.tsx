@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { useDialog } from '../../shell/a11y';
 import { LANGS, type Lang, ordinal, t } from '../i18n';
 
 /* -------------------------------------------------------------- icons */
@@ -22,6 +23,7 @@ export const IconTrophy = svg(<><path d="M8 4h8v5a4 4 0 0 1-8 0Z" /><path d="M8 
 export const IconUsers = svg(<><circle cx="9" cy="8" r="3.2" /><path d="M3 20a6 6 0 0 1 12 0" /><path d="M16 11a3 3 0 1 0-1-5.8" /><path d="M21 20a6 6 0 0 0-4.5-5.8" /></>);
 export const IconBook = svg(<><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5Z" /><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20" /></>);
 export const IconGrid = svg(<><rect x="4" y="4" width="7" height="7" rx="1" /><rect x="13" y="4" width="7" height="7" rx="1" /><rect x="4" y="13" width="7" height="7" rx="1" /><rect x="13" y="13" width="7" height="7" rx="1" /></>);
+export const IconSearch = svg(<><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></>);
 export const IconChevron = svg(<path d="m6 9 6 6 6-6" />);
 
 /* ------------------------------------------------------------ buttons */
@@ -176,7 +178,7 @@ export function Term({ id, children, className = '' }: { id: string; children: R
   return (
     <span ref={ref} className={`relative inline ${className}`}>
       <button type="button" aria-expanded={open} onClick={(e) => { e.stopPropagation(); setOpen((o) => !o); }}
-        className="cursor-help underline decoration-ash/70 decoration-dotted underline-offset-[3px] hover:decoration-brass">{children}</button>
+        className="relative cursor-help underline after:absolute after:-inset-x-2 after:-inset-y-3 after:content-[''] decoration-ash/70 decoration-dotted underline-offset-[3px] hover:decoration-brass">{children}</button>
       {open ? (
         <span role="tooltip" className="animate-fade absolute left-0 top-full z-40 mt-1.5 block w-[min(17rem,78vw)] rounded-lg border border-line-2 bg-ink-4 px-3 py-2 text-left text-[13px] font-normal normal-case leading-snug tracking-normal text-chalk shadow-xl" style={{ fontFamily: 'var(--font-sans)', fontStretch: '100%' }}>
           {t(`gloss.${id}`)}
@@ -234,17 +236,11 @@ export function DimBar({ label, value, thr, tone }: { label: string; value: numb
 
 export function Sheet({ open, onClose, title, children, wide = false }: { open: boolean; onClose: () => void; title?: React.ReactNode; children: React.ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', onKey);
-    ref.current?.focus();
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  useDialog(ref, open, onClose);
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center" role="dialog" aria-modal="true">
-      <button type="button" aria-label={t('common.close')} className="animate-fade absolute inset-0 bg-[#020605]/75" onClick={onClose} />
+      <button type="button" tabIndex={-1} aria-hidden className="animate-fade absolute inset-0 bg-[#020605]/75" onClick={onClose} />
       <div ref={ref} tabIndex={-1}
         className={`animate-sheet relative flex max-h-[92%] w-full flex-col overflow-hidden rounded-t-2xl border border-line-2 bg-ink-2 outline-none sm:rounded-2xl ${wide ? 'sm:max-w-[680px]' : 'sm:max-w-[520px]'}`}
         style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}>

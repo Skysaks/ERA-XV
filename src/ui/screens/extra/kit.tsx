@@ -8,7 +8,7 @@ import { IconArrow, IconBack, IconButton, Screen, copyText, useToast, Button } f
 import { posShort, teamLabel, teamName } from '../../format';
 import { fmtDate, lang } from '../../i18n';
 
-export type ExtraScreen = { id: 'hub' } | { id: 'thread' } | { id: 'mystery' } | { id: 'tee' } | { id: 'dynasty' } | { id: 'cup' } | { id: 'clash'; b?: string };
+export type ExtraScreen = { id: 'hub' } | { id: 'thread' } | { id: 'mystery' } | { id: 'tee' } | { id: 'dynasty' } | { id: 'cup' } | { id: 'double' } | { id: 'clash'; b?: string };
 export type Update = (fn: (s: ExtraStore) => ExtraStore) => void;
 export interface GameProps { onBack: () => void; store: ExtraStore; update: Update; today: string; mine: Fifteen | null }
 

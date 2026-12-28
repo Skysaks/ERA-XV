@@ -16,6 +16,10 @@ Moteur 1 et essai sans attraction : 800 drafts par bot. Moteur 2 : 2 000 drafts 
 
 La Dynastie a sa propre échelle (`TARGETS`, `src/games/dynasty.ts`) : 72, 80, 83, 86, 88 puis 90 points sur 130, réglée par simulation de règnes complets.
 
+## Moteur 3 (4.0)
+
+Même modèle, notes révisées, seize équipes de plus. La difficulté n'a pas bougé (400 drafts, bot « compétent ») : 90,0 points de moyenne sur 130, 80 % des saisons entre 75 et 104, 19,8 % à 100 ou plus, 7,0 % de champions.
+
 ---
 
 ## Moteur 2, relevé brut

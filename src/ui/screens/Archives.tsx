@@ -18,15 +18,15 @@ const FAMILIES: { id: string; pos: Pos[] }[] = [
 const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 /** The encyclopaedia: every player (with all his versions) and every team-era. Built on open, never at start-up. */
-export function Archives({ onBack, onInspect, onClash }: { onBack: () => void; onInspect: (key: string) => void; onClash: (teamId: string) => void }) {
-  const [tab, setTab] = useState<Tab>('players');
+export function Archives({ onBack, onInspect, onClash, side }: { side?: string; onBack: () => void; onInspect: (key: string) => void; onClash: (teamId: string) => void }) {
+  const [tab, setTab] = useState<Tab>(side ? 'teams' : 'players');
   const [q, setQ] = useState('');
   const query = useDeferredValue(q);
   const [fam, setFam] = useState<string | null>(null);
   const [bucket, setBucket] = useState<string | null>(null);
   const [kind, setKind] = useState<'nation' | 'club' | null>(null);
   const [limit, setLimit] = useState(PAGE);
-  const [team, setTeam] = useState<TeamEra | null>(null);
+  const [team, setTeam] = useState<TeamEra | null>(() => (side ? TEAM_BY_ID.get(side) ?? null : null));
 
   // my history with each person: times drafted, best season with one of his versions
   const mine = useMemo(() => {

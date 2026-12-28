@@ -20,9 +20,9 @@ export const currentId = (id: string): string => (REVISIONS[rootId(id)] === unde
 /** The same for a player version ("side:person"). */
 export const currentKey = (key: string): string => { const at = key.indexOf(':'); return currentId(key.slice(0, at)) + key.slice(at); };
 
-function revise(raw: RawTeam): RawTeam[] {
+function revised(raw: RawTeam): RawTeam {
   const letters = REVISIONS[raw.meta.id];
-  if (letters === undefined) return [raw];
+  if (letters === undefined) return raw;
   let i = 0;
   const body = raw.body.split('\n').map((line) => {
     if (!line.trim() || line.trim().startsWith('#')) return line;
@@ -31,23 +31,44 @@ function revise(raw: RawTeam): RawTeam[] {
     return parts.join('|');
   }).join('\n');
   if (i !== letters.length) throw new Error(`Revision of ${raw.meta.id} does not match its squad`);
-  return [{ ...raw, meta: { ...raw.meta, until: REVISION_SINCE - 1 } }, { meta: { ...raw.meta, id: raw.meta.id + REVISED, since: REVISION_SINCE }, body }];
+  return { meta: { ...raw.meta, id: raw.meta.id + REVISED, since: REVISION_SINCE }, body };
 }
 
-/** Every side ever published, superseded versions included (old links need them). */
-const ALL_TEAMS: TeamEra[] = parseTeams([...south, ...north, ...world, ...clubsFr, ...clubsEn, ...clubsSouth, ...v3Nations, ...v3Clubs, ...v4].flatMap(revise));
+const RAWS: RawTeam[] = [...south, ...north, ...world, ...clubsFr, ...clubsEn, ...clubsSouth, ...v3Nations, ...v3Clubs, ...v4];
 /** The sides as they stand today. */
-export const TEAMS: TeamEra[] = ALL_TEAMS.filter((t) => t.until === undefined);
-/** The sides an engine version draws from: engine 1 = the 90 original team-eras, frozen. */
+export const TEAMS: TeamEra[] = parseTeams(RAWS.map(revised));
+
+/** Superseded versions: only an old link, saved game or replay needs them, so they are read on first request. */
+let old: Map<string, TeamEra> | undefined;
+function superseded(): Map<string, TeamEra> {
+  if (old) return old;
+  const teams = parseTeams(RAWS.filter((r) => REVISIONS[r.meta.id] !== undefined).map((r) => ({ ...r, meta: { ...r.meta, until: REVISION_SINCE - 1 } })));
+  old = new Map(teams.map((t) => [t.id, t]));
+  for (const t of teams) {
+    TEAM_BY_ID.set(t.id, t);
+    for (const p of t.players) { p.short = VERSIONS.get(p.person)?.[0]?.short ?? p.short; PLAYER_BY_KEY.set(p.key, p); }
+  }
+  return old;
+}
+/** A map that knows today's rows, and fetches the superseded ones the first time an unknown id is asked for. */
+class History<V> extends Map<string, V> {
+  override get(id: string): V | undefined { return super.get(id) ?? (old ? undefined : (superseded(), super.get(id))); }
+}
+
+/** The sides an engine version draws from, with the ratings it knew. Older engines are frozen. */
 const BY_ENGINE = new Map<number, TeamEra[]>();
 export function teamsFor(engine: number): TeamEra[] {
   let ts = BY_ENGINE.get(engine);
-  if (!ts) { ts = ALL_TEAMS.filter((t) => (t.since ?? 1) <= engine && (t.until ?? Infinity) >= engine); BY_ENGINE.set(engine, ts); }
+  if (!ts) {
+    const all = engine >= REVISION_SINCE ? TEAMS : TEAMS.map((t) => superseded().get(rootId(t.id)) ?? t);
+    ts = all.filter((t) => (t.since ?? 1) <= engine);
+    BY_ENGINE.set(engine, ts);
+  }
   return ts;
 }
-export const TEAM_BY_ID = new Map(ALL_TEAMS.map((t) => [t.id, t]));
+export const TEAM_BY_ID: Map<string, TeamEra> = new History(TEAMS.map((t) => [t.id, t]));
 export const ALL_PLAYERS: PlayerEra[] = TEAMS.flatMap((t) => t.players);
-export const PLAYER_BY_KEY = new Map(ALL_TEAMS.flatMap((t) => t.players).map((p) => [p.key, p]));
+export const PLAYER_BY_KEY: Map<string, PlayerEra> = new History(ALL_PLAYERS.map((p) => [p.key, p]));
 
 /** every version of a person across team-eras */
 export const VERSIONS = new Map<string, PlayerEra[]>();

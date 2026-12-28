@@ -158,6 +158,7 @@ export function parseTeams(raws: RawTeam[]): TeamEra[] {
       const person = p.extras.id ?? slug(p.name);
       if (seenPersons.has(person)) throw new Error(`Duplicate person ${person} in ${meta.id}`);
       seenPersons.add(person);
+      let attrs: Record<Attr, number> | undefined;
       players.push({
         key: `${meta.id}:${person}`,
         person,
@@ -168,7 +169,8 @@ export function parseTeams(raws: RawTeam[]): TeamEra[] {
         role: p.role,
         nat: p.nat,
         teamEra: meta.id,
-        attrs: buildAttrs(person, p.rating, p.role, p.extras),
+        // eleven attributes for five thousand players: worked out when a screen or a season first asks
+        get attrs() { return (attrs ??= buildAttrs(person, p.rating, p.role, p.extras)); },
         conf: (p.extras.conf as Confidence) ?? meta.conf ?? 'high',
         kicker: p.extras.gk !== undefined && Number(p.extras.gk) >= 80,
       });

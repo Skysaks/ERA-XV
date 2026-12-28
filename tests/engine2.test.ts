@@ -13,11 +13,12 @@ describe('older engines stay playable', () => {
   it('keep their data fingerprints for ever', () => {
     expect(dataVersionFor(1)).toBe(54052);
     expect(dataVersionFor(2)).toBe(18846);
+    expect(DATA_VERSION).toBe(dataVersionFor(ENGINE_VERSION));
     expect(teamsFor(2).length).toBe(186);
     expect(teamsFor(1).length).toBe(90);
     expect(DATA_VERSION).not.toBe(54052);
   });
-  it.each([[1, '2.1'], [2, '3.0']])('engine %i replays 126 drafts recorded on version %s: same offers, same score, same link', (engine) => {
+  it.each([[1, '2.1'], [2, '3.0'], [3, '4.0']])('engine %i replays 126 drafts recorded on version %s: same offers, same score, same link', (engine) => {
     const GOLD = gold(engine);
     expect(GOLD.length).toBe(126);
     GOLD.forEach(([mode, param, offers, pts, fit, token], n) => {

@@ -10,7 +10,7 @@ const es: Record<string, string> = {
   'team.sam': 'Samoa', 'teamEra.sam-1991': 'Samoa Occidental',
   'team.can': 'Canadá',
   'team.rou': 'Rumanía',
-  'team.uru': 'Uruguay',
+  'team.uru': 'Uruguay', 'team.nam': 'Namibia', 'team.chl': 'Chile', 'team.usa': 'Estados Unidos', 'teamEra.sharks-1996': 'Natal',
   'team.por': 'Portugal',
   'team.bath': 'Bath',
   'team.blues': 'Blues',

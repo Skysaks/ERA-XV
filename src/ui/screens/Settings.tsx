@@ -1,13 +1,19 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { MODES, PLANS, SOLO_MODES, type ModeId, type PlanId, type RulesetId } from '../../engine/index';
 import { Button, Card, Screen, Section, Segmented, Toggle, TopBar, copyText, useToast } from '../components/ui';
+import { installPlatform, onInstallAvailable, promptInstall } from '../../shell/install';
+import { isSite } from '../../shell/pwa';
+import { voiceAvailable } from '../../shell/voice';
 import { t } from '../i18n';
+import { g } from './extra/kit';
 import { clearAll, exportAll, saveOnboarding, type Knowledge, type Settings as S, type SimSpeed } from '../store';
 import { clearEvents, funnel, localEvents, remoteEnabled } from '../analytics';
 
 export function SettingsScreen({ settings, onChange, onBack, onDeleted }: { settings: S; onChange: (s: S) => void; onBack: () => void; onDeleted: () => void }) {
   const toast = useToast();
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [platform, setPlatform] = useState(installPlatform);
+  useEffect(() => { const off = onInstallAvailable(() => setPlatform(installPlatform())); return () => { off(); }; }, []);
   const set = <K extends keyof S>(k: K, v: S[K]) => onChange({ ...settings, [k]: v });
   return (
     <Screen>
@@ -45,11 +51,20 @@ export function SettingsScreen({ settings, onChange, onBack, onDeleted }: { sett
               <Toggle id="set-haptics" checked={settings.haptics} onChange={(v) => set('haptics', v)} label={t('settings.haptics')} />
               <Toggle id="set-contrast" checked={settings.contrast} onChange={(v) => set('contrast', v)} label={t('settings.contrast')} />
               <Toggle id="set-large" checked={settings.largeText} onChange={(v) => set('largeText', v)} label={t('settings.largeText')} />
+              {voiceAvailable() ? <Toggle id="set-voice" checked={settings.voice} onChange={(v) => set('voice', v)} label={g('find.voice')} hint={g('voice.hint')} /> : null}
             </div>
             <div className="py-3"><p className="mb-2 text-[14px] text-ash-2">{t('settings.motion')}</p>
               <Segmented label={t('settings.motion')} value={settings.motion} onChange={(v) => set('motion', v as S['motion'])} options={(['system', 'full', 'reduced'] as const).map((v) => ({ v, label: t(`settings.motion.${v}`) }))} /></div>
           </Card>
         </Section>
+        {isSite() ? (
+          <Section title={g('install.title')}>
+            <Card className="flex flex-col gap-3 px-4 py-4 text-[14px]">
+              <p className="text-ash-2">{g(`install.${platform}`)}</p>
+              {platform === 'prompt' ? <Button size="sm" variant="primary" className="min-h-11" onClick={async () => { await promptInstall(); setPlatform(installPlatform()); }}>{g('install.cta')}</Button> : null}
+            </Card>
+          </Section>
+        ) : null}
         <Section title={t('settings.account')}>
           <Card className="flex flex-col gap-2 px-4 py-4 text-[14px]">
             <p><span className="text-ash">{t('settings.status')}:</span> {t('settings.guest')}</p>

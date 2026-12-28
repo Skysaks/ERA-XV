@@ -1,0 +1,8 @@
+{
+  "appId": "com.florianiglesias.eraxv",
+  "appName": "ERA XV",
+  "webDir": "../dist/site",
+  "backgroundColor": "#07110e",
+  "android": { "allowMixedContent": false },
+  "ios": { "contentInset": "never", "scrollEnabled": true }
+}

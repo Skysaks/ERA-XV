@@ -21,7 +21,8 @@ function catalogue(engine: number): Catalogue {
   return c;
 }
 export const dataVersionFor = (engine: number): number => catalogue(engine).version;
-export const DATA_VERSION = dataVersionFor(ENGINE_VERSION);
+/** Written down so that start-up does not hash five thousand rows; tests/engine2.test.ts checks it against the data. */
+export const DATA_VERSION = 21236;
 const RULESETS: RulesetId[] = ['intl', 'top14'];
 
 export interface ChallengeToken {

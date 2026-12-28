@@ -27,3 +27,7 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 .idea
+
+# native projects are generated (mobile/README.md)
+mobile/android
+mobile/ios

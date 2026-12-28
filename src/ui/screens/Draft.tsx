@@ -8,8 +8,10 @@ import { IconButton, IconHome, IconInfo, IconReroll, Screen } from '../component
 import { Pitch } from '../components/Pitch';
 import { Coach, type CoachStep } from '../components/Coach';
 import { MomentCard, UnitRail } from '../components/rugby';
-import { dimShort, posShort, roleName, shirtName, teamName, upper } from '../format';
-import { t } from '../i18n';
+import { dimShort, posName, posShort, roleName, shirtName, teamLabel, teamName, upper } from '../format';
+import { hush, speak } from '../../shell/voice';
+import { lang, t } from '../i18n';
+import { g } from './extra/kit';
 import type { Settings } from '../store';
 import { P } from '../game';
 import { haptic } from '../feel';
@@ -92,13 +94,26 @@ export function Draft(props: DraftProps) {
     return () => clearInterval(h);
   }, [offer, mode.timer, props.locked, state.round, state.cfg.seed]);
 
-  // keyboard: 1–4 to pick, R to reroll
+  // read-aloud play: the shirt the last pick wears, then the new offer with the key to press
+  const say = useRef('');
+  useEffect(() => {
+    if (!settings.voice || !offer || !team) return;
+    const list = offer.options.map((k, i) => { const p = byKey(k)!; return `${i + 1}, ${p.name}, ${posName(p.pos[0])}${hideRatings ? '' : `, ${p.rating}`}`; }).join('. ');
+    say.current = `${g('voice.offer', { n: state.round + 1, total: ROUNDS, side: hideTeam ? '' : teamLabel(team).replace('–', ' – ') })} ${list}.`;
+    const last = state.round ? byKey(state.picks[state.round - 1]) : undefined;
+    const shirt = last ? SLOTS.find((s) => state.lineup[s.n] === last.key)?.n : undefined;
+    speak(`${last && shirt ? `${g('voice.pick', { name: last.name, n: shirt })} ` : ''}${say.current}`, lang());
+    return hush;
+  }, [settings.voice, state.round, state.rerollRound]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // keyboard: 1–4 to pick, R to reroll, L to listen again
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.metaKey || e.ctrlKey || e.altKey) return;
       const n = Number(e.key);
       if (n >= 1 && n <= (offer?.options.length ?? 0) && !props.locked) props.onPick(n - 1);
       if ((e.key === 'r' || e.key === 'R') && canReroll(state) && !props.locked) props.onReroll();
+      if ((e.key === 'l' || e.key === 'L') && settings.voice) speak(say.current, lang());
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
