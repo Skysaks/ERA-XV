@@ -1,13 +1,13 @@
 # Données ERA XV — format et règles d'extension
 
-Objectif de montée en charge : 150–180 équipes-époques et 3 000–4 000 versions de joueurs, **sans aucune statistique inventée**. Tout ce que le jeu affiche comme « fait » (palmarès, capitaine, joueur de l'année, buteur) vient d'un champ structuré de ce dossier ; tout le reste est explicitement une estimation (notes, attributs de profil).
+186 équipes-époques et 4 962 versions de joueurs (3.0), **sans aucune statistique inventée**. Tout ce que le jeu affiche comme « fait » (palmarès, capitaine, joueur de l'année, buteur) vient d'un champ structuré de ce dossier ; tout le reste est explicitement une estimation (notes, attributs de profil).
 
 ## Organisation
 
 | Fichier | Contenu |
 |---|---|
 | `schema.ts` | Types (`TeamMeta`, `PlayerEra`, `TeamEra`), parseur de lignes, génération des attributs, seaux d'époque |
-| `teams/*.ts` | Une liste d'équipes-époques par fichier (sélections du Sud, du Nord, reste du monde, clubs FR / EN / Sud). Ajouter un fichier = l'importer dans `index.ts` |
+| `teams/*.ts` | Une liste d'équipes-époques par fichier (sélections du Sud, du Nord, reste du monde, clubs FR / EN / Sud ; `v3-nations.ts` et `v3-clubs.ts` pour les ajouts de la 3.0). Ajouter un fichier = l'importer dans `index.ts` |
 | `index.ts` | Agrégation (`TEAMS`, `ALL_PLAYERS`, `VERSIONS`), faits structurés (joueurs de l'année World Rugby, finales de Coupe du monde, titres majeurs) |
 | `captains.ts` | Capitaine historique par équipe-époque, **uniquement** quand un capitaine définit clairement l'époque |
 | `validate.ts` | Validateur pur (erreurs / avertissements), partagé par l'audit, l'import et les tests |
@@ -24,8 +24,9 @@ Jeremy Guscott | OC | 91 | 13B | ENG
 ```
 
 - `id` unique `<équipe>-<année repère>` ; `team` = clé stable du club ou de la nation (sert aux modes Un seul club / Un seul pays).
-- `titles` : `rwc:`, `gs:` (Grand Chelem), `euro:`, `super:`, `lions:`, `top14:`, `prem:`, `urc:` + année, **dans les bornes `years`**. Ce sont les seuls palmarès affichés.
+- `titles` : `rwc:`, `gs:` (Grand Chelem), `euro:`, `super:`, `lions:`, `top14:`, `prem:`, `urc:`, `nc:` (Nations Championship) + année, **dans les bornes `years`**. Ce sont les seuls palmarès affichés.
 - `plan` : plan de jeu de l'équipe quand elle vous affronte en Ligue ERA (choix éditorial assumé, pas une statistique).
+- `since` : première version du moteur qui connaît l'équipe (absent = 1). **Une équipe déjà publiée ne se modifie plus** : corriger une note changerait les tirages des liens existants. Une correction = une nouvelle version du moteur.
 - `conf` : confiance par défaut des notes de l'équipe (`high` / `medium` / `low`), surchargeable par joueur.
 
 ## Une ligne joueur
@@ -77,9 +78,9 @@ Rapport lisible : `docs/data-quality.md`, régénéré par `npm run audit:data` 
 ## Limites de montée en charge (mesurées)
 
 - Jetons de défi : index de version sur 16 bits → 65 535 versions maximum (objectif 3 000–4 000 : large marge).
-- Poids : ≈ 44 octets de source par version (94 Ko pour 2 118) ; 4 000 versions ≈ 180 Ko avant compression, sans découpage nécessaire.
+- Poids : ≈ 44 octets de source par version ; fichier autonome de 1,1 Mo tout compris (polices, React, données), sans découpage.
 - Démarrage : l'analyse des données est linéaire ; ≈ 0,25 s prêt aujourd'hui sur ordinateur, ≈ 1,0 s avec un processeur ralenti ×4 (voir `docs/LAUNCH.md`).
-- `DATA_VERSION` (16 bits) change à chaque modification : les liens de défi antérieurs sont refusés proprement. Garder les anciens liens jouables demandera des instantanés de données versionnés.
+- `DATA_VERSION` (16 bits) est une empreinte par moteur : `teamsFor(1)` vaut toujours 54052, `teamsFor(2)` change avec les ajouts.
 
 ## Rareté de rencontre
 
@@ -92,4 +93,6 @@ Rapport lisible : `docs/data-quality.md`, régénéré par `npm run audit:data` 
 
 ## Conséquence sur les défis
 
-`DATA_VERSION` (engine/challenge.ts) est une empreinte de toutes les versions et de leurs notes / postes. Toute modification des données change les tirages d'une même graine : les liens de défi créés avant la mise à jour sont alors refusés avec le message « créé sur une autre version » (jamais rejoués faux). Pour garder les anciens liens jouables après une extension, il faudra conserver des instantanés de données versionnés (voir `docs/LAUNCH.md`).
+`dataVersionFor(moteur)` (engine/challenge.ts) est l'empreinte des versions, notes et postes qu'un moteur connaît. Un lien porte son moteur : il se rejoue sur les équipes de ce moteur, avec sa ligue et ses probabilités. Les liens de la 2.1 restent donc jouables et vérifiables après la 3.0.
+
+Pour ajouter des équipes : leur donner `since: <nouveau moteur>`, incrémenter `ENGINE_VERSION`, ajouter ce numéro à `REPLAYABLE_ENGINES` (`src/engine/version.ts`), refaire la calibration et la table de rareté. Un lien d'un moteur inconnu est refusé avec le message « créé sur une autre version », jamais rejoué faux.

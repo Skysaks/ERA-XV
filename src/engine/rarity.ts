@@ -13,7 +13,7 @@ export type Rarity = 'veryRare' | 'rare';
 export const RARITY_MODES: ModeId[] = ['classic', 'iq', 'daily', 'noreroll', 'blitz'];
 
 /** The table matches the shipped data and draw engine (a stale table shows nothing rather than a wrong label). */
-export const rarityFresh = (): boolean => ENCOUNTERS_META.dataVersion === DATA_VERSION && ENCOUNTERS_META.engine === ENGINE_VERSION;
+export const rarityFresh = (): boolean => ENCOUNTERS_META.dataVersion === DATA_VERSION && (ENCOUNTERS_META.engine as number) === ENGINE_VERSION;
 
 /** `mode` given: only where the measurement applies. `per`: one draft in `per` offers this version. */
 export function rarityOf(key: string, mode?: ModeId): { tier: Rarity; per: number } | null {

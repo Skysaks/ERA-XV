@@ -1,7 +1,8 @@
 import {
-  TEAMS, NATION_TEAMS, isChampionTeam, teamsOfClub, teamsOfCountry, PLAYER_OF_THE_YEAR, type TeamEra, type Bucket, BUCKETS, ONE_CLUB_KEYS, ONE_COUNTRY_KEYS,
+  teamsFor, oneClubKeys, isChampionTeam, teamsOfClub, teamsOfCountry, PLAYER_OF_THE_YEAR, type TeamEra, type Bucket, BUCKETS, ONE_CLUB_KEYS, ONE_COUNTRY_KEYS,
 } from '../data/index';
 import { isoWeek, Rng } from './rng';
+import { ENGINE_VERSION } from './version';
 import { THEMES, THEME_CHOICES, isThemeId, themeTeams, type ThemeDef, type ThemeId } from './themes';
 
 export type ModeId =
@@ -59,7 +60,7 @@ export const SOLO_MODES = MODE_ORDER.filter((m) => !MODES[m].live);
 
 /** Weekly rotation: the ids index the theme registry (themes.ts). The first nine keep their historical order. */
 export type WeeklyId = ThemeId;
-export const WEEKLY: ThemeId[] = ['amateur', 'south', 'nopoty', 'champions', 'top14', 'sixnations', 'earlypro', 'no10', 'rwc', 'clubs', 'prem', 'super', 'pre2000', 'c21', 'lions', 'top14c'];
+export const WEEKLY: ThemeId[] = ['amateur', 'south', 'nopoty', 'champions', 'top14', 'sixnations', 'earlypro', 'no10', 'rwc', 'clubs', 'prem', 'super', 'pre2000', 'c21', 'lions', 'top14c', 'celtic', 'islands', 'outsiders', 'season26'];
 export function weeklyFor(date: Date): { id: ThemeId; week: number; year: number; until: Date } {
   const { year, week } = isoWeek(date);
   const id = WEEKLY[(year * 53 + week) % WEEKLY.length];
@@ -69,37 +70,44 @@ export function weeklyFor(date: Date): { id: ThemeId; week: number; year: number
   return { id, week, year, until };
 }
 
+/** Players of the Year unknown to engine 1: its old weekly links must not exclude them. */
+const POTY_SINCE_2 = ['malcolm-marx', 'jordie-barrett'];
 /** Persons excluded by a theme (No Player of the Year). */
-export function themeExcludedPersons(id?: string): Set<string> {
-  if (id && isThemeId(id) && (THEMES[id] as ThemeDef).excludePoty) return new Set(Object.keys(PLAYER_OF_THE_YEAR));
+export function themeExcludedPersons(id?: string, engine: number = ENGINE_VERSION): Set<string> {
+  if (id && isThemeId(id) && (THEMES[id] as ThemeDef).excludePoty) return new Set(Object.keys(PLAYER_OF_THE_YEAR).filter((p) => engine > 1 || !POTY_SINCE_2.includes(p)));
   return new Set();
 }
 
 /* -------------------------------------------------------------- pools */
 
 export interface PoolSpec { teams: TeamEra[]; allowRepeats: boolean; distinctTeamKey?: boolean }
-export function poolFor(mode: ModeId, param?: string): PoolSpec {
+export function poolFor(mode: ModeId, param?: string, engine: number = ENGINE_VERSION): PoolSpec {
+  const all = teamsFor(engine);
+  const nations = all.filter((t) => t.kind === 'nation');
   switch (mode) {
-    case 'nations': return { teams: NATION_TEAMS, allowRepeats: false };
-    case 'worldxv': return { teams: NATION_TEAMS.filter((t) => t.country !== 'LIO'), allowRepeats: false, distinctTeamKey: true };
-    case 'champions': return { teams: TEAMS.filter(isChampionTeam), allowRepeats: false };
-    case 'oneclub': return { teams: teamsOfClub(param && ONE_CLUB_KEYS.includes(param) ? param : ONE_CLUB_KEYS[0]), allowRepeats: true };
+    case 'nations': return { teams: nations, allowRepeats: false };
+    case 'worldxv': return { teams: nations.filter((t) => t.country !== 'LIO'), allowRepeats: false, distinctTeamKey: true };
+    case 'champions': return { teams: all.filter(isChampionTeam), allowRepeats: false };
+    case 'oneclub': {
+      const keys = oneClubKeys(all);
+      return { teams: teamsOfClub(param && keys.includes(param) ? param : keys[0], all), allowRepeats: true };
+    }
     case 'onecountry': {
       const c = param && ONE_COUNTRY_KEYS.includes(param) ? param : ONE_COUNTRY_KEYS[0];
-      const ts = teamsOfCountry(c);
+      const ts = teamsOfCountry(c, all);
       return { teams: ts, allowRepeats: ts.length < 15 };
     }
     case 'eralock': {
       const b = (BUCKETS.includes(param as Bucket) ? param : 'now') as Bucket;
-      const ts = TEAMS.filter((t) => t.bucket === b);
+      const ts = all.filter((t) => t.bucket === b);
       return { teams: ts, allowRepeats: ts.length < 15 };
     }
     case 'weekly':
     case 'theme': {
-      const ts = themeTeams(param && isThemeId(param) ? param : 'no10');
+      const ts = themeTeams(param && isThemeId(param) ? param : 'no10', engine);
       return { teams: ts, allowRepeats: ts.length < 15 };
     }
-    default: return { teams: TEAMS, allowRepeats: false };
+    default: return { teams: all, allowRepeats: false };
   }
 }
 

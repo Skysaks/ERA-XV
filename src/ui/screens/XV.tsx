@@ -48,7 +48,7 @@ export function XV({ session, onHome, onChange, onNext, nextLabel, hideRatings, 
 
   useEffect(() => {
     setOpt(null);
-    const h = setTimeout(() => setOpt(optimise(lineup, plan, state.cfg.seed, state.cfg.ruleset)), 60);
+    const h = setTimeout(() => setOpt(optimise(lineup, plan, state.cfg.seed, state.cfg.ruleset, state.cfg.engine)), 60);
     return () => clearTimeout(h);
   }, [lineup, plan, state.cfg.seed, state.cfg.ruleset]);
 

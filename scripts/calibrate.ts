@@ -1,8 +1,8 @@
-/* Season-model calibration: bot drafters over many seeds. Writes CALIBRATION.md when run with --write. */
+/* Season-model calibration: bot drafters over many seeds. With --write, saves the raw table to build/calibration.md; docs/CALIBRATION.md quotes it. */
 import { writeFileSync } from 'node:fs';
 import { botDraft, sideOf, type Bot } from './bots';
 import { simulateSeason, rankedTeams, teamSide, expectedPoints } from '../src/engine/season';
-import { ENGINE_VERSION } from '../src/engine/draft';
+import { DRAW, ENGINE_VERSION } from '../src/engine/draft';
 import { MAX_POINTS, type RulesetId } from '../src/engine/rugby';
 
 import { MODEL } from '../src/engine/match';
@@ -10,6 +10,7 @@ import { LEAGUE_MIX, LEAGUE_LEVEL } from '../src/engine/season';
 if (process.env.LEVEL) Object.assign(LEAGUE_LEVEL, JSON.parse(process.env.LEVEL));
 if (process.env.MODEL) Object.assign(MODEL, JSON.parse(process.env.MODEL));
 if (process.env.MIX) Object.assign(LEAGUE_MIX, JSON.parse(process.env.MIX));
+if (process.env.PULL) DRAW.pull = Number(process.env.PULL);
 const N = Number(process.env.N ?? 400);
 const ruleset = (process.env.RULESET ?? 'intl') as RulesetId;
 const bots: Bot[] = ['competent', 'star', 'random'];
@@ -52,4 +53,4 @@ for (const bot of bots) {
 const d = botDraft({ seed: 4242, mode: 'classic', plan: 'balanced', ruleset, engine: ENGINE_VERSION }, 'competent');
 const e = expectedPoints(sideOf(d).side, 4242, ruleset, 300);
 log(`Luck spread for one competent XV (300 seasons, same fixtures): mean ${e.mean}, 80% range ${e.p10}–${e.p90}`);
-if (process.argv.includes('--write')) writeFileSync('CALIBRATION.md', out.join('\n') + '\n');
+if (process.argv.includes('--write')) writeFileSync('build/calibration.md', out.join('\n') + '\n');

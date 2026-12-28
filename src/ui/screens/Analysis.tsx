@@ -16,13 +16,13 @@ export function Analysis({ result, onBack, onReplayFrom }: { result: GameResult;
   const [tps, setTps] = useState<TurningPoint[] | null>(null);
   useEffect(() => {
     const h = setTimeout(() => {
-      if (season) setExp(expectedPoints(sideFromProfile('you', 'ERA XV', prof), session.state.cfg.seed, session.state.cfg.ruleset, 120));
+      if (season) setExp(expectedPoints(sideFromProfile('you', 'ERA XV', prof), session.state.cfg.seed, session.state.cfg.ruleset, 120, session.state.cfg.engine));
       setTps(turningPoints(session.state, session.lineup, session.plan, 20));
     }, 40);
     return () => clearTimeout(h);
   }, [result]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const staff = useMemo(() => staffPoints(prof, session.state.cfg.seed), [prof, session.state.cfg.seed]);
+  const staff = useMemo(() => staffPoints(prof, session.state.cfg.seed, session.state.cfg.engine), [prof, session.state.cfg.seed]);
   const story = useMemo(() => (season ? seasonStory(season) : null), [season]);
   const plan = PLAN_DEF[prof.plan];
   const ds = draftSummary(session.state, prof);

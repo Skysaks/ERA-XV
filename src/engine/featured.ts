@@ -5,6 +5,7 @@
 import type { ModeId } from './modes';
 import { MODES, weeklyFor } from './modes';
 import { dailySeed, hashStr, isoWeek } from './rng';
+import { ENGINE_VERSION } from './version';
 import type { RulesetId } from './rugby';
 import { THEMES, type PoolFilter, type ThemeId } from './themes';
 
@@ -23,6 +24,8 @@ export interface FeaturedChallenge {
   mode: ModeId;
   param?: string;
   ruleset: RulesetId;
+  /** the engine the draw belongs to */
+  engine: number;
   /** informative copy of the pool filter (the pool itself comes from mode + param) */
   filters: PoolFilter;
   rules: { rerolls: number; hideRatings: boolean };
@@ -42,7 +45,7 @@ export function dailyChallenge(date: Date, ruleset: RulesetId = 'intl'): Feature
   const day = utcDay(date);
   return {
     id: `daily-${day}`, kind: 'daily', titleKey: 'daily.title', descKey: 'daily.pitch',
-    seed: dailySeed(date), startDate: day, endDate: addDays(day, 1), mode: 'daily', ruleset,
+    seed: dailySeed(date), startDate: day, endDate: addDays(day, 1), mode: 'daily', ruleset, engine: ENGINE_VERSION,
     filters: {}, rules: { rerolls: MODES.daily.rerolls, hideRatings: false },
     official: true, featured: true, leaderboardEnabled: false,
   };
@@ -58,7 +61,7 @@ export function weeklyChallenge(date: Date, ruleset: RulesetId = 'intl'): Featur
   const start = addDays(until, -6);
   return {
     id: `weekly-${w.year}-W${String(w.week).padStart(2, '0')}`, kind: 'weekly', titleKey: `weekly.${w.id}.name`, descKey: `weekly.${w.id}.desc`,
-    seed: weeklySeed(date), startDate: start, endDate: addDays(until, 1), mode: 'weekly', param: w.id, ruleset,
+    seed: weeklySeed(date), startDate: start, endDate: addDays(until, 1), mode: 'weekly', param: w.id, ruleset, engine: ENGINE_VERSION,
     filters: { ...THEMES[w.id as ThemeId].filter }, rules: { rerolls: MODES.weekly.rerolls, hideRatings: false },
     official: false, featured: true, leaderboardEnabled: false,
   };

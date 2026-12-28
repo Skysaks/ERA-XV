@@ -2,7 +2,7 @@
  * Game history: versioned records, migration of older ones, and reopening any past game from its own link.
  */
 import {
-  CURRENT_VERSIONS, DATA_VERSION, MODES, decodeChallenge, drawId, drawOf, replay, runGauntlet, sideFromProfile, simulateSeason, teamProfile, byKey,
+  CURRENT_VERSIONS, MODES, decodeChallenge, drawId, drawOf, replay, runGauntlet, sideFromProfile, simulateSeason, stampFor, teamProfile, byKey,
   type ChallengeToken,
 } from '../engine/index';
 import type { GameResult, Session } from './game';
@@ -17,9 +17,9 @@ export function loadGames(): GameLog[] {
     changed = true;
     const d = decodeChallenge(l.token);
     l.v = 2;
-    l.versions = { engine: 1, data: d.ok ? DATA_VERSION : 0, rules: 1, modes: 1 };
+    l.versions = d.ok ? stampFor(d.t.cfg.engine) : { engine: 1, data: 0, rules: 1, modes: 1 };
     l.kind = l.daily ? 'daily' : l.mode === 'weekly' ? 'weekly' : 'solo';
-    l.drawId = drawId(drawOf({ mode: l.mode, seed: l.seed, param: l.param, ruleset: l.ruleset }));
+    l.drawId = drawId(drawOf({ mode: l.mode, seed: l.seed, param: l.param, ruleset: l.ruleset, engine: d.ok ? d.t.cfg.engine : 1 }));
   }
   if (changed) saveLogs(logs);
   return logs;
@@ -46,7 +46,7 @@ export function backfill(onProgress: (done: number, total: number) => void): () 
       const d = decodeChallenge(l.token);
       if (!d.ok) { l.pos = 0; continue; } // 0 = unknown (older data version)
       const prof = teamProfile(d.t.lineup, byKey, d.t.cfg.plan);
-      const s = simulateSeason(sideFromProfile('you', 'x', prof), d.t.cfg.seed, d.t.cfg.ruleset);
+      const s = simulateSeason(sideFromProfile('you', 'x', prof), d.t.cfg.seed, d.t.cfg.ruleset, '', d.t.cfg.engine);
       Object.assign(l, { pos: s.position, tb: s.tb, lb: s.lb, pf: s.pf, pa: s.pa, tf: s.tf });
       if (fillVersions) {
         const rep = replay(d.t.cfg, d.t.picks, d.t.rerollRound);
@@ -86,7 +86,7 @@ export function resultFromChallenge(t: ChallengeToken, token: string, extra: Par
     const g = runGauntlet(side, t.cfg.seed);
     return { id, session, prof, gauntlet: g, points: g.beaten, max: g.max, token, prevBest: 0, isNewBest: false, modeBest: false, unlocked: [] };
   }
-  const season = simulateSeason(side, t.cfg.seed, t.cfg.ruleset);
+  const season = simulateSeason(side, t.cfg.seed, t.cfg.ruleset, '', t.cfg.engine);
   return { id, session, prof, season, points: season.points, max: season.max, token, prevBest: 0, isNewBest: false, modeBest: false, unlocked: [] };
 }
 

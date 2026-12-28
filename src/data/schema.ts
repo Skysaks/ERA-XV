@@ -24,6 +24,8 @@ export interface TeamMeta {
   /** the side's own game plan when it plays you in the ERA League */
   plan?: PlanId;
   conf?: Confidence;
+  /** first engine version that knows this side (default 1). Rows of an older engine are frozen: links replay on them. */
+  since?: number;
 }
 
 export interface PlayerEra {

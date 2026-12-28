@@ -211,7 +211,7 @@ function CoopFinal({ live, mine, lineup, plan, onHome, tag }: { live: ReturnType
   const season = useMemo(() => {
     const l = verified?.lineup ?? lineup;
     const p = verified?.plan ?? plan;
-    return simulateSeason(sideFromProfile('you', 'ERA XV', teamProfile(l, byKey, p)), d.cfg.seed, d.cfg.ruleset);
+    return simulateSeason(sideFromProfile('you', 'ERA XV', teamProfile(l, byKey, p)), d.cfg.seed, d.cfg.ruleset, '', d.cfg.engine);
   }, [verified, lineup, plan, d.cfg.seed, d.cfg.ruleset]);
   useEffect(() => { if (season.finish === 'champion') haptic('title'); }, [season.finish]);
   const partner = live.members.find((m) => !m.me);
@@ -275,8 +275,8 @@ function Final({ kind, live, mine, lineup, plan, onHome, recorded, tag }: {
 
   const opp = verified[0];
   const theirs = opp?.v;
-  const mySeason = useMemo(() => simulateSeason(sideFromProfile('you', 'ERA XV', teamProfile(lineup, byKey, plan)), d.cfg.seed, d.cfg.ruleset), [lineup, plan, d.cfg.seed, d.cfg.ruleset]);
-  const theirSeason = useMemo(() => (theirs ? simulateSeason(sideFromProfile('them', 'x', teamProfile(theirs.lineup, byKey, theirs.plan)), d.cfg.seed, d.cfg.ruleset) : null), [theirs, d.cfg.seed, d.cfg.ruleset]);
+  const mySeason = useMemo(() => simulateSeason(sideFromProfile('you', 'ERA XV', teamProfile(lineup, byKey, plan)), d.cfg.seed, d.cfg.ruleset, '', d.cfg.engine), [lineup, plan, d.cfg.seed, d.cfg.ruleset]);
+  const theirSeason = useMemo(() => (theirs ? simulateSeason(sideFromProfile('them', 'x', teamProfile(theirs.lineup, byKey, theirs.plan)), d.cfg.seed, d.cfg.ruleset, '', d.cfg.engine) : null), [theirs, d.cfg.seed, d.cfg.ruleset]);
   const h2h = useMemo(() => {
     if (!theirs) return null;
     const a = sideFromProfile('you', 'you', teamProfile(lineup, byKey, plan));
@@ -285,7 +285,7 @@ function Final({ kind, live, mine, lineup, plan, onHome, recorded, tag }: {
   }, [theirs, lineup, plan]); // eslint-disable-line react-hooks/exhaustive-deps
   const cmp = useMemo(() => {
     if (!theirs || !mine) return null;
-    return compareDrafts({ name: 'me', picks: d.picks, history: d.history, lineup, plan, season: undefined as never }, { name: opp.m.name, picks: theirs.picks, history: d.history, lineup: theirs.lineup, plan: theirs.plan, season: undefined as never }, d.cfg.seed, d.cfg.ruleset);
+    return compareDrafts({ name: 'me', picks: d.picks, history: d.history, lineup, plan, season: undefined as never }, { name: opp.m.name, picks: theirs.picks, history: d.history, lineup: theirs.lineup, plan: theirs.plan, season: undefined as never }, d.cfg.seed, d.cfg.ruleset, d.cfg.engine);
   }, [theirs, mine]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // the reveal: standings first, then points, then the verdict

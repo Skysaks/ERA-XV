@@ -3,7 +3,8 @@
  * future event. Adding a theme = one entry here + its name/description in the dictionaries. The draft engine is never
  * duplicated: poolFor() turns the filter into a team list and the usual director draws from it.
  */
-import { TEAMS, isChampionTeam, type Bucket, type Comp, type Kind, type TeamEra } from '../data/index';
+import { teamsFor, isChampionTeam, type Bucket, type Comp, type Kind, type TeamEra } from '../data/index';
+import { ENGINE_VERSION } from './version';
 
 export interface PoolFilter {
   kinds?: Kind[];
@@ -22,11 +23,11 @@ export interface PoolFilter {
 export type ThemeGroup = 'region' | 'competition' | 'era' | 'honours' | 'twist';
 export interface ThemeDef { id: string; group: ThemeGroup; filter: PoolFilter; excludePoty?: boolean }
 
-const SOUTH = ['NZL', 'RSA', 'AUS', 'ARG', 'FIJ', 'SAM', 'TON', 'JPN'];
+const SOUTH = ['NZL', 'RSA', 'AUS', 'ARG', 'FIJ', 'SAM', 'TON', 'JPN', 'URU'];
 const SIX = ['ENG', 'FRA', 'IRL', 'WAL', 'SCO', 'ITA', 'LIO'];
 
 export const THEMES = {
-  // the nine historical weekly themes: their pools must not change (weekly links replay on them)
+  // the nine historical weekly themes: their filters must not change (weekly links replay on them, on the sides of their own engine)
   amateur: { id: 'amateur', group: 'era', filter: { buckets: ['amateur'] } },
   south: { id: 'south', group: 'region', filter: { countries: SOUTH } },
   nopoty: { id: 'nopoty', group: 'twist', filter: {}, excludePoty: true },
@@ -43,6 +44,11 @@ export const THEMES = {
   super: { id: 'super', group: 'competition', filter: { comps: ['super'] } },
   lions: { id: 'lions', group: 'competition', filter: { comps: ['lions'] } },
   pre2000: { id: 'pre2000', group: 'era', filter: { before: 2000 } },
+  // 3.0
+  celtic: { id: 'celtic', group: 'competition', filter: { comps: ['urc'] } },
+  islands: { id: 'islands', group: 'region', filter: { countries: ['FIJ', 'SAM', 'TON'] } },
+  outsiders: { id: 'outsiders', group: 'twist', filter: { kinds: ['nation'], countries: ['ITA', 'ARG', 'FIJ', 'SAM', 'TON', 'JPN', 'GEO', 'CAN', 'ROU', 'URU', 'POR'] } },
+  season26: { id: 'season26', group: 'era', filter: { from: 2025 } },
   c21: { id: 'c21', group: 'era', filter: { from: 2000 } },
 } as const satisfies Record<string, ThemeDef>;
 
@@ -64,9 +70,10 @@ export function matches(t: TeamEra, f: PoolFilter): boolean {
   return true;
 }
 
-const cache = new Map<ThemeId, TeamEra[]>();
-export function themeTeams(id: ThemeId): TeamEra[] {
-  let ts = cache.get(id);
-  if (!ts) { ts = TEAMS.filter((t) => matches(t, THEMES[id].filter)); cache.set(id, ts); }
+const cache = new Map<string, TeamEra[]>();
+export function themeTeams(id: ThemeId, engine: number = ENGINE_VERSION): TeamEra[] {
+  const k = `${id}:${engine}`;
+  let ts = cache.get(k);
+  if (!ts) { ts = teamsFor(engine).filter((t) => matches(t, THEMES[id].filter)); cache.set(k, ts); }
   return ts;
 }

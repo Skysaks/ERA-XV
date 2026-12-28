@@ -354,7 +354,8 @@ describe('encounter rarity', () => {
     const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
     const rare = mean(RARE_KEYS.map((k) => PLAYER_BY_KEY.get(k)!.rating));
     const all = mean(ALL_PLAYERS.map((p) => p.rating));
-    expect(Math.abs(rare - all)).toBeLessThan(2);
+    // seldom met is never a synonym for strong: the rare ones come from modest sides or deep squads
+    expect(rare).toBeLessThan(all + 1);
   });
   it('only shown where the measurement holds, and never changes a draw', () => {
     const k = RARE_KEYS[0];

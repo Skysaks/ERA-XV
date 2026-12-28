@@ -1,11 +1,13 @@
 import React, { useDeferredValue, useMemo, useState } from 'react';
 import { BUCKETS, TEAMS, TEAM_BY_ID, VERSIONS, parseTitle, type PlayerEra, type TeamEra } from '../../data/index';
-import { POSITIONS, type Pos } from '../../engine/index';
+import { POSITIONS, byKey, teamSide, type Pos } from '../../engine/index';
 import { Button, Chip, Screen, Sheet, TopBar } from '../components/ui';
 import { natName, posShort, roleName, teamLabel } from '../format';
 import { fmtNumber, t } from '../i18n';
 import { loadGames } from '../history';
 import { loadPassport } from '../store';
+import { Pitch } from '../components/Pitch';
+import { g } from './extra/kit';
 
 type Tab = 'players' | 'teams';
 const PAGE = 40;
@@ -16,7 +18,7 @@ const FAMILIES: { id: string; pos: Pos[] }[] = [
 const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 /** The encyclopaedia: every player (with all his versions) and every team-era. Built on open, never at start-up. */
-export function Archives({ onBack, onInspect }: { onBack: () => void; onInspect: (key: string) => void }) {
+export function Archives({ onBack, onInspect, onClash }: { onBack: () => void; onInspect: (key: string) => void; onClash: (teamId: string) => void }) {
   const [tab, setTab] = useState<Tab>('players');
   const [q, setQ] = useState('');
   const query = useDeferredValue(q);
@@ -123,6 +125,11 @@ export function Archives({ onBack, onInspect }: { onBack: () => void; onInspect:
 
       <Sheet open={!!team} onClose={() => setTeam(null)} title={team ? teamLabel(team) : ''} wide>
         {team ? (
+          <>
+          <Button variant="primary" className="w-full" onClick={() => onClash(team.id)}>{g('archives.clash')}</Button>
+          <h3 className="eyebrow mb-2 mt-5 text-[12px] text-ash-2">{g('archives.bestXV')} · {t('stat.ovr')} {teamSide(team).prof.ovr}</h3>
+          <div className="mx-auto max-w-[420px]"><Pitch lineup={teamSide(team).lineup} byKey={byKey} onSlot={(n) => { const k = teamSide(team).lineup[n]; if (k) onInspect(k); }} /></div>
+          <h3 className="eyebrow mb-2 mt-5 text-[12px] text-ash-2">{g('archives.squad')}</h3>
           <ul className="flex flex-col gap-1.5">
             {POSITIONS.flatMap((p) => team.players.filter((x) => x.pos[0] === p)).map((v) => (
               <li key={v.key}>
@@ -134,6 +141,7 @@ export function Archives({ onBack, onInspect }: { onBack: () => void; onInspect:
               </li>
             ))}
           </ul>
+          </>
         ) : null}
       </Sheet>
     </Screen>

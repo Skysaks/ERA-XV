@@ -57,7 +57,7 @@ export function SettingsScreen({ settings, onChange, onBack, onDeleted }: { sett
             <p className="text-[12px] text-ash">{t('settings.accountSoon')}</p>
           </Card>
         </Section>
-        <Section title={t('diag.title')}>
+        <Section title={t('meter.title')}>
           <Diagnostics />
         </Section>
         <Section title={t('settings.data')}>
@@ -83,7 +83,7 @@ function Diagnostics() {
   return (
     <Card className="flex flex-col gap-3 px-4 py-4">
       <p className="text-[13px] text-ash-2">{remoteEnabled() ? t('diag.remote') : t('diag.local')}</p>
-      <p className="mono text-[12px] text-ash">{t('diag.count', { n: ev.length })}</p>
+      <p className="mono text-[12px] text-ash">{t('meter.count', { n: ev.length })}</p>
       <details>
         <summary className="flex min-h-11 cursor-pointer items-center text-[14px] font-semibold text-ash-2">{t('diag.funnel')}</summary>
         <ol className="mt-1 flex flex-col gap-1 text-[13px]">

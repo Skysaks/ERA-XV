@@ -116,10 +116,10 @@ const es: Record<string, string> = {
   'duel.units.title': 'Unidad por unidad', 'duel.units.next': 'Ahora la clasificación…',
 
   'settings.tips': 'Volver a ver los consejos iniciales', 'settings.tipsReset': 'Los consejos aparecerán en tu próximo draft.',
-  'diag.title': 'Mediciones (este dispositivo)',
+  'meter.title': 'Mediciones (este dispositivo)',
   'diag.local': 'ERA XV registra eventos anónimos en este dispositivo para medir cómo transcurren las partidas: sin nombre, sin enlace, sin dirección. En esta versión no se envía nada.',
   'diag.remote': 'Se envían eventos anónimos (sin nombre, sin enlace, sin dirección) al servicio de medición del juego y se guardan en este dispositivo.',
-  'diag.count_one': '1 evento registrado', 'diag.count_other': '{n} eventos registrados', 'diag.count': '{n} eventos registrados',
+  'meter.count_one': '1 evento registrado', 'meter.count_other': '{n} eventos registrados', 'meter.count': '{n} eventos registrados',
   'diag.funnel': 'Recorrido de las sesiones', 'diag.copy': 'Copiar el registro', 'diag.clear': 'Borrar',
   'diag.step.home': 'Inicio', 'diag.step.start': 'Draft iniciado', 'diag.step.round5': 'Elección 5', 'diag.step.round10': 'Elección 10', 'diag.step.round15': 'Elección 15',
   'diag.step.simulation': 'Temporada simulada', 'diag.step.result': 'Resultado', 'diag.step.analysis': 'Informe abierto', 'diag.step.replay': 'Repetir',

@@ -4,6 +4,7 @@ import { UNIT_IDS, UNIT_SLOTS, type ModeId } from '../../engine/index';
 import { Button, Chip, IconArrow, IconBook, IconButton, IconGear, IconGrid, IconTrophy, IconUsers, LangSwitch, Ord, Screen } from '../components/ui';
 import { fmtDate, fmtNumber, t, type Lang } from '../i18n';
 import type { DailyView } from '../daily';
+import { g } from './extra/kit';
 import type { describe } from '../resume';
 
 export interface HomeProps {
@@ -13,7 +14,7 @@ export interface HomeProps {
   daily: DailyView;
   weeklyName: string;
   toPlay: number;
-  onPlay: () => void; onChallenge: () => void; onClubhouse: () => void; onArchives: () => void; onProfile: () => void;
+  onPlay: () => void; onChallenge: () => void; onClubhouse: () => void; onArchives: () => void; onExtra: () => void; onProfile: () => void;
   onDaily: () => void; onDailyShare: () => void; onDailyPractice: () => void; onWeekly: () => void;
   onModes: () => void; onSchool: () => void; onSettings: () => void;
   onResume: () => void; onAbandon: () => void;
@@ -75,6 +76,11 @@ export function Home(p: HomeProps) {
       <DailyCard d={p.daily} resume={p.resume} onPlay={p.onDaily} onResume={p.onResume} onShare={p.onDailyShare} onPractice={p.onDailyPractice} />
 
       <Button variant="ivory" className="mt-3 w-full" onClick={p.onChallenge}>{t('home2.challenge')}</Button>
+
+      <button type="button" data-action="extra" onClick={p.onExtra} className="touchlines mt-3 flex min-h-[72px] w-full items-center gap-3 rounded-xl border border-line-2 bg-ink-2 px-4 py-3 text-left transition hover:border-ash">
+        <span className="min-w-0 flex-1"><span className="display block text-[25px] font-black leading-none">{g('hub.title')}</span><span className="mt-1 block text-[13px] leading-snug text-ash-2">{g('hub.homeSub')}</span></span>
+        <IconArrow className="h-5 w-5 shrink-0 text-ash-2" />
+      </button>
 
       <nav className="mt-5 grid grid-cols-1 gap-2 min-[360px]:grid-cols-3" aria-label={t('home.more')}>
         <HomeLink onClick={p.onClubhouse} icon={<IconUsers className="h-5 w-5" />} label={t('club.title')} sub={p.toPlay ? t('home3.toPlay', { n: p.toPlay }) : t('home3.clubSub')} badge={p.toPlay} />

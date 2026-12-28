@@ -116,10 +116,10 @@ const fr: Record<string, string> = {
   'duel.units.title': 'Unité par unité', 'duel.units.next': 'Le classement arrive…',
 
   'settings.tips': 'Revoir les conseils de la première partie', 'settings.tipsReset': 'Les conseils s’afficheront à ton prochain draft.',
-  'diag.title': 'Mesures (cet appareil)',
+  'meter.title': 'Mesures (cet appareil)',
   'diag.local': 'ERA XV enregistre des événements anonymes sur cet appareil pour mesurer le déroulé des parties : aucun nom, aucun lien, aucune adresse. Rien n’est envoyé dans cette version.',
   'diag.remote': 'Des événements anonymes (aucun nom, aucun lien, aucune adresse) sont envoyés au service de mesure du jeu et gardés sur cet appareil.',
-  'diag.count_one': '1 événement enregistré', 'diag.count_other': '{n} événements enregistrés', 'diag.count': '{n} événements enregistrés',
+  'meter.count_one': '1 événement enregistré', 'meter.count_other': '{n} événements enregistrés', 'meter.count': '{n} événements enregistrés',
   'diag.funnel': 'Parcours des sessions', 'diag.copy': 'Copier le journal', 'diag.clear': 'Effacer',
   'diag.step.home': 'Accueil', 'diag.step.start': 'Draft lancé', 'diag.step.round5': 'Choix 5', 'diag.step.round10': 'Choix 10', 'diag.step.round15': 'Choix 15',
   'diag.step.simulation': 'Saison simulée', 'diag.step.result': 'Résultat', 'diag.step.analysis': 'Débrief ouvert', 'diag.step.replay': 'Rejouer',

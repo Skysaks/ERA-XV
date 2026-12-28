@@ -1,7 +1,7 @@
 import { PLAYER_BY_KEY, TEAM_BY_ID } from '../data/index';
 import {
-  CURRENT_VERSIONS, ENGINE_VERSION, MAX_POINTS, MODES, byKey, dailySeed, drawId, drawOf, encodeChallenge, freshSeed, randomParam, runGauntlet, sideFromProfile,
-  simulateSeason, teamProfile, unitRatings, weeklyFor, weeklySeed,
+  ENGINE_VERSION, MAX_POINTS, MODES, byKey, dailySeed, drawId, drawOf, encodeChallenge, freshSeed, randomParam, runGauntlet, sideFromProfile,
+  simulateSeason, stampFor, teamProfile, unitRatings, weeklyFor, weeklySeed,
   type ChallengeToken, type DraftConfig, type DraftState, type GauntletRun, type Lineup, type ModeId, type PlanId, type RulesetId, type Season, type TeamProfile,
 } from '../engine/index';
 import { loadLogs, loadPassport, loadRecords, saveLogs, savePassport, saveRecords, type GameLog, type Records } from './store';
@@ -67,7 +67,7 @@ export function playSeason(s: Session): { prof: TeamProfile; season?: Season; ga
     const g = timed('gauntlet', () => runGauntlet(side, s.state.cfg.seed));
     return { prof, gauntlet: g, points: g.beaten, max: g.max };
   }
-  const season = timed('season', () => simulateSeason(side, s.state.cfg.seed, s.state.cfg.ruleset));
+  const season = timed('season', () => simulateSeason(side, s.state.cfg.seed, s.state.cfg.ruleset, '', s.state.cfg.engine));
   return { prof, season, points: season.points, max: MAX_POINTS };
 }
 
@@ -171,7 +171,7 @@ export function finishGame(s: Session, name: string): GameResult {
     fit: prof.fit, ovr: prof.ovr, pack: prof.pack, backs: prof.backs, def: prof.def, boot: prof.boot, attack: prof.dims.strike,
     token, finish: season?.finish, gauntlet: gauntlet?.beaten, hidden, rerolled: s.state.rerollRound >= 0, daily: s.daily, official: s.official,
     picks: s.state.picks, oop: prof.oop.length, tookTop, seed: s.state.cfg.seed, param: s.state.cfg.param,
-    v: 2, versions: { ...CURRENT_VERSIONS }, kind: kindOf(s), drawId: drawId(drawOf(s.state.cfg)),
+    v: 2, versions: stampFor(s.state.cfg.engine), kind: kindOf(s), drawId: drawId(drawOf(s.state.cfg)),
     challengeId: s.challenge ? drawId(drawOf(s.challenge.cfg)) : undefined,
     pos: season?.position, tb: season?.tb, lb: season?.lb, pf: season?.pf, pa: season?.pa, tf: season?.tf,
     halves: units.halves ?? undefined, centres: units.centres ?? undefined, back3: units.back3 ?? undefined,

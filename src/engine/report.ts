@@ -6,6 +6,7 @@
 import type { PlayerEra } from '../data/schema';
 import { DIMS, type Dim, PLAN_DEF, PLANS, type PlanId, SLOT_DIM_W, type FamKind, SLOTS, type Pos } from './rugby';
 import { teamProfile, type Lineup, type TeamProfile } from './team';
+import { ENGINE_VERSION } from './version';
 import { byKey, giantsOf, leagueFor, leagueSide } from './season';
 import { GROUP_IDS, GROUP_SLOTS, groupDims, type GroupId } from './units';
 import { isCaptain } from './traits';
@@ -101,8 +102,8 @@ export interface AreaReading { area: AreaId; value: number; league: number; delt
 export interface StaffPoints { strengths: AreaReading[]; weakness: AreaReading & { relative: boolean }; all: AreaReading[] }
 
 /** Your areas against the average of this season's thirteen ERA League opponents. */
-export function staffPoints(prof: TeamProfile, seed: number): StaffPoints {
-  const league = leagueFor(seed);
+export function staffPoints(prof: TeamProfile, seed: number, engine: number = ENGINE_VERSION): StaffPoints {
+  const league = leagueFor(seed, engine);
   const giants = giantsOf(league);
   const sides = league.map((t) => leagueSide(t, giants.has(t.id)));
   const avg = (d: Dim) => sides.reduce((a, s) => a + s.dims[d], 0) / sides.length;

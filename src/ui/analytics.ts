@@ -16,7 +16,7 @@ export type EventName =
   | 'analysis_opened' | 'turning_point_replayed' | 'replay_started'
   | 'challenge_created' | 'challenge_shared' | 'challenge_opened' | 'challenge_accepted' | 'challenge_completed' | 'challenge_link_error'
   | 'daily_viewed' | 'daily_started' | 'daily_completed' | 'share_clicked' | 'share_completed'
-  | 'profile_opened' | 'archives_opened' | 'clubhouse_opened' | 'onboarding_step' | 'onboarding_skipped' | 'achievement_unlocked'
+  | 'profile_opened' | 'archives_opened' | 'extra_opened' | 'clubhouse_opened' | 'onboarding_step' | 'onboarding_skipped' | 'achievement_unlocked'
   | 'perf' | 'error';
 
 export type Props = Record<string, string | number | boolean | undefined>;

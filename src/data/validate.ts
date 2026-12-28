@@ -9,7 +9,7 @@ import type { PlayerEra, TeamEra } from './schema';
 export interface Issue { code: string; where: string; msg: string }
 export interface ValidationReport { errors: Issue[]; warnings: Issue[]; stats: { teams: number; versions: number; persons: number } }
 
-const TITLE_KINDS = ['rwc', 'gs', 'euro', 'super', 'lions', 'top14', 'prem', 'urc'];
+const TITLE_KINDS = ['rwc', 'gs', 'nc', 'euro', 'super', 'lions', 'top14', 'prem', 'urc'];
 const COMPS = ['test', 'lions', 'top14', 'prem', 'super', 'urc'];
 const CONF = ['high', 'medium', 'low'];
 const NEED: Record<Pos, number> = { LHP: 1, HK: 1, THP: 1, LK: 2, BF: 1, OF: 1, N8: 1, SH: 1, FH: 1, IC: 1, OC: 1, WG: 2, FB: 1 };

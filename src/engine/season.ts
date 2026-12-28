@@ -1,6 +1,7 @@
-import { TEAMS, TEAM_BY_ID, PLAYER_BY_KEY, type TeamEra } from '../data/index';
+import { teamsFor, TEAM_BY_ID, PLAYER_BY_KEY, type TeamEra } from '../data/index';
 import { LEAGUE_SIZE, MAX_POINTS, RULESETS, type RulesetId, type PlanId } from './rugby';
 import { Rng } from './rng';
+import { ENGINE_VERSION } from './version';
 import { simMatch, type MatchResult, type Side } from './match';
 import { bestXV, teamProfile, type Lineup, type TeamProfile } from './team';
 
@@ -26,14 +27,17 @@ export function teamSide(t: TeamEra) {
 }
 
 /** Opponent strength ranking (cached). */
-let RANKED: TeamEra[] | null = null;
-export function rankedTeams(): TeamEra[] {
-  if (!RANKED) RANKED = TEAMS.slice().sort((a, b) => teamSide(b).side.ovr - teamSide(a).side.ovr || a.id.localeCompare(b.id));
-  return RANKED;
+const RANKED = new Map<number, TeamEra[]>();
+export function rankedTeams(engine: number = ENGINE_VERSION): TeamEra[] {
+  let r = RANKED.get(engine);
+  if (!r) { r = teamsFor(engine).slice().sort((a, b) => teamSide(b).side.ovr - teamSide(a).side.ovr || a.id.localeCompare(b.id)); RANKED.set(engine, r); }
+  return r;
 }
 
 /** League mix: giants from the top of the ranking, contenders, then the rest. */
-export const LEAGUE_MIX = { giants: 2, giantTop: 10, contenders: 4, contTop: 40, others: 7 };
+export const LEAGUE_MIX = { giants: 2, giantTop: 20, contenders: 4, contTop: 80, others: 7, othersTop: 150 };
+/** engine 1: 90 sides */
+const LEAGUE_MIX_1 = { giants: 2, giantTop: 10, contenders: 4, contTop: 40, others: 7, othersTop: 999 };
 /**
  * ERA League sides field a normal match-day XV, not their all-time best: every dimension is lowered by
  * `gap` points (giants a little less). Legends in the Gauntlet always play at full strength.
@@ -52,13 +56,13 @@ export function leagueSide(t: TeamEra, giant: boolean): Side {
   return v;
 }
 /** 13 opponents per seed. Same seed → same league. */
-export function leagueFor(seed: number): TeamEra[] {
-  const r = rankedTeams();
+export function leagueFor(seed: number, engine: number = ENGINE_VERSION): TeamEra[] {
+  const r = rankedTeams(engine);
   const rng = new Rng(`league:${seed}`);
-  const M = LEAGUE_MIX;
+  const M = engine === 1 ? LEAGUE_MIX_1 : LEAGUE_MIX;
   const giants = rng.shuffle(r.slice(0, M.giantTop)).slice(0, M.giants);
   const mid = rng.shuffle(r.slice(M.giantTop, M.contTop)).slice(0, M.contenders);
-  const low = rng.shuffle(r.slice(M.contTop)).slice(0, M.others);
+  const low = rng.shuffle(r.slice(M.contTop, M.othersTop)).slice(0, M.others);
   // one team per team key where possible (no two New Zealands in the same league)
   const picked: TeamEra[] = [];
   const seen = new Set<string>();
@@ -118,9 +122,9 @@ export interface Season {
 
 export const YOU = 'you';
 
-export function simulateSeason(you: Side, seed: number, rulesetId: RulesetId = 'intl', luck = ''): Season {
+export function simulateSeason(you: Side, seed: number, rulesetId: RulesetId = 'intl', luck = '', engine: number = ENGINE_VERSION): Season {
   const rs = RULESETS[rulesetId];
-  const league = leagueFor(seed);
+  const league = leagueFor(seed, engine);
   const giants = giantsOf(league);
   const sides: Side[] = [you, ...league.map((t) => leagueSide(t, giants.has(t.id)))];
   const ids = [YOU, ...league.map((t) => t.id)];
@@ -227,17 +231,17 @@ export function seasonEvents(fx: Fixture[]): SeasonEvent[] {
 
 export interface Expected { mean: number; p10: number; p90: number; samples: number[] }
 /** Same XV, same fixtures, different luck. */
-export function expectedPoints(you: Side, seed: number, ruleset: RulesetId, n = 120): Expected {
+export function expectedPoints(you: Side, seed: number, ruleset: RulesetId, n = 120, engine: number = ENGINE_VERSION): Expected {
   const s: number[] = [];
-  for (let i = 0; i < n; i++) s.push(quickPoints(you, seed, ruleset, `:x${i}`));
+  for (let i = 0; i < n; i++) s.push(quickPoints(you, seed, ruleset, `:x${i}`, engine));
   s.sort((a, b) => a - b);
   return { mean: Math.round((s.reduce((a, b) => a + b, 0) / n) * 10) / 10, p10: s[Math.floor(n * 0.1)], p90: s[Math.floor(n * 0.9)], samples: s };
 }
 
 /** Only your 26 matches (fast path for estimates). */
-export function quickPoints(you: Side, seed: number, rulesetId: RulesetId, luck = ''): number {
+export function quickPoints(you: Side, seed: number, rulesetId: RulesetId, luck = '', engine: number = ENGINE_VERSION): number {
   const rs = RULESETS[rulesetId];
-  const league = leagueFor(seed);
+  const league = leagueFor(seed, engine);
   const giants = giantsOf(league);
   const sides: Side[] = [you, ...league.map((t) => leagueSide(t, giants.has(t.id)))];
   const ids = [YOU, ...league.map((t) => t.id)];

@@ -1,11 +1,10 @@
-import { TEAM_BY_ID, VERSIONS, PLAYER_BY_KEY, type PlayerEra, type TeamEra } from '../data/index';
+import { TEAM_BY_ID, PLAYER_BY_KEY, versionCount, type PlayerEra, type TeamEra } from '../data/index';
 import { SLOTS, famKind, FAM_FACTOR, isInPosition, type PlanId, type RulesetId, type Pos } from './rugby';
 import { MODES, poolFor, themeExcludedPersons, type ModeId } from './modes';
 import { Rng, u01 } from './rng';
 import { emptyLineup, place, type Lineup } from './team';
+export * from './version';
 
-/** Bump when anything that changes draws, offers or the season model changes: old challenges stay replayable only on their own engine. */
-export const ENGINE_VERSION = 1;
 export const ROUNDS = 15;
 
 export interface DraftConfig { seed: number; mode: ModeId; plan: PlanId; ruleset: RulesetId; param?: string; engine: number }
@@ -24,12 +23,34 @@ export interface DraftState {
 }
 
 const P = (k: string) => PLAYER_BY_KEY.get(k)!;
-const nVersions = (person: string) => VERSIONS.get(person)?.length ?? 1;
 
 /* ------------------------------------------------------------ sequence */
 
+/** Strength of a side for the draw: mean rating of its fifteen best players. */
+const STRENGTH = new Map<string, number>();
+export function drawStrength(t: TeamEra): number {
+  let v = STRENGTH.get(t.id);
+  if (v === undefined) {
+    const r = t.players.map((p) => p.rating).sort((a, b) => b - a).slice(0, 15);
+    v = r.reduce((a, b) => a + b, 0) / r.length;
+    STRENGTH.set(t.id, v);
+  }
+  return v;
+}
+/**
+ * Engine 2 knows twice as many sides, many of them modest. A light pull towards the strong ones keeps the average
+ * draft where engine 1 had it (docs/CALIBRATION.md); every side can still come up in every draft.
+ */
+export const DRAW = { pull: 0.18 };
+function pullOrder(teams: TeamEra[], rng: Rng): TeamEra[] {
+  return teams
+    .map((t) => ({ t, k: -Math.log(Math.max(1e-12, rng.next())) / Math.exp(DRAW.pull * (drawStrength(t) - 87)) }))
+    .sort((a, b) => a.k - b.k || a.t.id.localeCompare(b.t.id))
+    .map((x) => x.t);
+}
+
 export function sequence(cfg: DraftConfig): { seq: string[]; alt: string[] } {
-  const spec = poolFor(cfg.mode, cfg.param);
+  const spec = poolFor(cfg.mode, cfg.param, cfg.engine);
   const teams = spec.teams.slice().sort((a, b) => a.id.localeCompare(b.id));
   const rng = new Rng(`seq:${cfg.seed}:${cfg.mode}:${cfg.param ?? ''}`);
   const seq: string[] = [];
@@ -46,7 +67,7 @@ export function sequence(cfg: DraftConfig): { seq: string[]; alt: string[] } {
   }
   const allowRepeats = spec.allowRepeats || teams.length < ROUNDS + 1;
   if (!allowRepeats) {
-    const order = rng.shuffle(teams);
+    const order = cfg.engine === 1 ? rng.shuffle(teams) : pullOrder(teams, rng);
     const perKey = new Map<string, number>();
     let rest: TeamEra[] = [];
     // at most two eras of the same team; relaxed only when the pool is too narrow (e.g. French rugby only)
@@ -103,8 +124,8 @@ export function canStayInPosition(players: PlayerEra[]): boolean {
   return true;
 }
 
-const wStd = (p: PlayerEra) => (1 + (p.rating - 78) / 12) / nVersions(p.person);
-const wStar = (p: PlayerEra) => Math.exp((p.rating - 86) / 2.2) / Math.sqrt(nVersions(p.person));
+const wStd = (p: PlayerEra, e: number) => (1 + (p.rating - 78) / 12) / versionCount(p.person, e);
+const wStar = (p: PlayerEra, e: number) => Math.exp((p.rating - 86) / 2.2) / Math.sqrt(versionCount(p.person, e));
 
 export function positionOrder(seed: number): number[] {
   return new Rng(`shirts:${seed}`).shuffle(SLOTS.map((s) => s.n));
@@ -115,11 +136,11 @@ export function makeOffer(state: Pick<DraftState, 'cfg' | 'picks' | 'exclude' | 
   const mode = MODES[cfg.mode];
   const t = TEAM_BY_ID.get(teamId)!;
   const drafted = state.picks.map(P);
-  const taken = new Set([...drafted.map((p) => p.person), ...state.exclude, ...themeExcludedPersons(cfg.mode === 'weekly' || cfg.mode === 'theme' ? cfg.param : undefined)]);
+  const taken = new Set([...drafted.map((p) => p.person), ...state.exclude, ...themeExcludedPersons(cfg.mode === 'weekly' || cfg.mode === 'theme' ? cfg.param : undefined, cfg.engine)]);
   let roster = t.players.filter((p) => !taken.has(p.person) && (!mode.maxRating || p.rating <= mode.maxRating));
   if (roster.length < 4) roster = [...roster, ...t.players.filter((p) => !taken.has(p.person) && !roster.includes(p))];
   const key = (p: PlayerEra, salt: string, w: number) => -Math.log(Math.max(1e-12, u01(cfg.seed, 'offer', salt, round, teamId, p.person))) / w;
-  const std = new Map(roster.map((p) => [p.key, key(p, 's', wStd(p))]));
+  const std = new Map(roster.map((p) => [p.key, key(p, 's', wStd(p, cfg.engine))]));
   const byStd = roster.slice().sort((a, b) => std.get(a.key)! - std.get(b.key)! || a.key.localeCompare(b.key));
 
   if (mode.positionDraft) {
@@ -131,7 +152,7 @@ export function makeOffer(state: Pick<DraftState, 'cfg' | 'picks' | 'exclude' | 
     return { round, team: teamId, options: sortOpts(opts), tailored: -1, shirt };
   }
 
-  const star = roster.slice().sort((a, b) => key(a, 'x', wStar(a)) - key(b, 'x', wStar(b)) || a.key.localeCompare(b.key))[0];
+  const star = roster.slice().sort((a, b) => key(a, 'x', wStar(a, cfg.engine)) - key(b, 'x', wStar(b, cfg.engine)) || a.key.localeCompare(b.key))[0];
   const chosen: PlayerEra[] = [star];
   for (const p of byStd) { if (chosen.length >= 3) break; if (!chosen.includes(p)) chosen.push(p); }
   const canStay0 = canStayInPosition(drafted);
@@ -156,11 +177,29 @@ const sortOpts = (ps: PlayerEra[]) => ps.slice().sort((a, b) => b.rating - a.rat
 
 /* ---------------------------------------------------------- lifecycle */
 
+/**
+ * Engine 2: a side whose squad holds nobody for the last open shirts is replaced by the first alternate that does,
+ * so a careful drafter can always finish with everyone in position (engine 1 failed about once in a thousand drafts).
+ */
+function openRound(s: DraftState): DraftState {
+  if (s.round >= ROUNDS) return s;
+  const n: DraftState = { ...s, offer: makeOffer(s, s.round, s.seq[s.round]) };
+  if (s.cfg.engine === 1 || MODES[s.cfg.mode].positionDraft) return n;
+  const drafted = s.picks.map(P);
+  const fits = (o: Offer) => o.options.some((k) => canStayInPosition([...drafted, P(k)]));
+  if (!canStayInPosition(drafted) || fits(n.offer!)) return n;
+  for (const alt of s.alt) {
+    if (s.seq.includes(alt)) continue;
+    const offer = makeOffer(s, s.round, alt);
+    if (fits(offer)) { const seq = s.seq.slice(); seq[s.round] = alt; return { ...n, seq, offer }; }
+  }
+  return n;
+}
+
 export function newDraft(cfg: DraftConfig, exclude: string[] = []): DraftState {
   const { seq, alt } = sequence(cfg);
   const s: DraftState = { cfg, seq, alt, round: 0, picks: [], rerollRound: -1, lineup: emptyLineup(), offer: null, history: [], exclude };
-  s.offer = makeOffer(s, 0, seq[0]);
-  return s;
+  return openRound(s);
 }
 
 export function canReroll(s: DraftState): boolean {
@@ -171,9 +210,7 @@ export function reroll(s: DraftState): DraftState {
   if (!canReroll(s)) return s;
   const seq = s.seq.slice();
   seq[s.round] = s.alt[s.round];
-  const n: DraftState = { ...s, seq, rerollRound: s.round };
-  n.offer = makeOffer(n, s.round, seq[s.round]);
-  return n;
+  return openRound({ ...s, seq, rerollRound: s.round });
 }
 
 export function pickOption(s: DraftState, idx: number): DraftState {
@@ -184,16 +221,12 @@ export function pickOption(s: DraftState, idx: number): DraftState {
   let lineup: Lineup;
   if (s.offer.shirt) { lineup = s.lineup.slice(); lineup[s.offer.shirt] = key; }
   else lineup = place(picks.map(P), s.lineup);
-  const n: DraftState = { ...s, picks, lineup, round: s.round + 1, history: [...s.history, s.offer], offer: null };
-  if (n.round < ROUNDS) n.offer = makeOffer(n, n.round, n.seq[n.round]);
-  return n;
+  return openRound({ ...s, picks, lineup, round: s.round + 1, history: [...s.history, s.offer], offer: null });
 }
 
 /** Update the externally excluded persons (shared draft) and refresh the current offer. */
 export function withExclusions(s: DraftState, exclude: string[]): DraftState {
-  const n = { ...s, exclude };
-  if (n.round < ROUNDS) n.offer = makeOffer(n, n.round, n.seq[n.round]);
-  return n;
+  return openRound({ ...s, exclude });
 }
 
 export function swapSlots(l: Lineup, a: number, b: number): Lineup {

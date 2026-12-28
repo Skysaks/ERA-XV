@@ -1,7 +1,7 @@
-"""ERA XV 2.0 end-to-end run (Playwright, Chromium).
+"""ERA XV end-to-end run (Playwright, Chromium).
 
 Usage:  python3 e2e/e2e.py [scenario ...]     (after `npm run build`)
-Scenarios: solo challenge retention resume lang screens modes practice live leave (default: all).
+Scenarios: solo challenge retention resume lang screens modes practice live leave extra (default: all).
 Serves dist/ on localhost, writes screenshots to e2e/shots/ and exits non-zero on failure.
 Live rooms use e2e/room-mock.js, a strict stand-in for the artifact `room` capability, relayed between
 separate browser contexts (separate storage, like separate people).
@@ -18,6 +18,7 @@ URL = f'http://127.0.0.1:{PORT}/era-xv.standalone.html'
 os.makedirs(SHOTS, exist_ok=True)
 
 EN = json.loads(subprocess.check_output(['npx', 'tsx', '-e', "import { en } from './src/ui/locales/index'; console.log(JSON.stringify(en))"], cwd=ROOT))
+DATA = json.loads(subprocess.check_output(['npx', 'tsx', '-e', "import { TEAMS, VERSIONS } from './src/data/index'; import { ENCOUNTERS } from './src/data/encounters'; const k = Object.keys(ENCOUNTERS)[0].split(':')[1]; console.log(JSON.stringify({ teams: TEAMS.length, players: VERSIONS.size.toLocaleString('en'), rare: VERSIONS.get(k)[0].name }))"], cwd=ROOT))
 KEY_RE = re.compile(r'(?<![\w.])(' + '|'.join(re.escape(k) for k in sorted(EN, key=len, reverse=True) if '.' in k) + r')(?![\w.])')
 
 results = []
@@ -158,7 +159,7 @@ async def solo_loop(browser, errs):
     await pg.goto(URL); await pg.wait_for_timeout(700)
     await shot(pg, '01-home'); await no_overflow(pg, 'home 390'); await no_raw_keys(pg, 'home en'); await no_cut_text(pg, 'home')
     counts = re.search(r'([\d,]+) players · ([\d,]+) versions · (\d+) team-eras', await raw_text(pg))
-    ok('home counts come from the dataset', counts is not None and counts.group(3) == '90', counts.group(0) if counts else '')
+    ok('home counts come from the dataset', counts is not None and counts.group(3) == str(DATA['teams']), counts.group(0) if counts else '')
     txt = await body(pg)
     ok('home: play, daily and challenge are the three main actions', 'draft my xv' in txt and 'play the daily' in txt and 'challenge a friend' in txt)
     await pg.get_by_role('button', name=PLAY).click(); await pg.wait_for_timeout(500)
@@ -599,7 +600,7 @@ async def retention(browser, errs):
         await no_overflow(pg, f'profile {tab}'); await no_raw_keys(pg, f'profile {tab}'); await shot(pg, f'17-profile-{tab.lower()}')
         if tab == 'Trends': ok('trends wait for enough games', 'trends appear after 5 seasons' in await body(pg))
         if tab == 'Collection':
-            c = re.search(r'(\d+)\s*/ 1,476\s*players met', await body(pg))
+            c = re.search(r'(\d+)\s*/ ' + DATA['players'] + r'\s*players met', await body(pg))
             ok('collection: players met counted', c is not None and int(c.group(1)) >= 20, c and c.group(0))
     await pg.locator('main button').filter(has_text=re.compile('Daily XV ·|Classic ·', re.I)).nth(0).click(); await pg.wait_for_timeout(700)
     txt = await body(pg)
@@ -617,7 +618,7 @@ async def retention(browser, errs):
     ok('archives: a version opens the player sheet', await pg.get_by_role('dialog').count() == 1)
     await pg.keyboard.press('Escape'); await pg.wait_for_timeout(200)
     # encounter rarity: a label on the version, measured on real drafts, explicitly not strength
-    await pg.locator('#arch-q').fill('whitelock'); await pg.wait_for_timeout(500)
+    await pg.locator('#arch-q').fill(DATA['rare']); await pg.wait_for_timeout(500)
     rare_seen = False
     vbtns = pg.locator('main li li button')
     for i in range(await vbtns.count()):
@@ -700,6 +701,54 @@ async def retention(browser, errs):
             ok('share refused: the link stays visible', '#' in await pg.locator('#share-link').input_value())
         await ctx.close()
 
+async def third_half(browser, errs):
+    """the extra games: every one opens, plays to its end and hands you back where you were"""
+    ctx, pg = await new_page(browser, errs, tag='extra')
+    await pg.goto(URL); await pg.locator('[data-action="extra"]').click(); await pg.wait_for_timeout(400)
+    await shot(pg, '30-third-half'); await no_overflow(pg, 'third half'); await no_raw_keys(pg, 'third half')
+    main, back = pg.locator('main'), pg.get_by_role('button', name='Back', exact=True)
+    async def card(k): await pg.locator(f'[data-extra="{k}"]').click(); await pg.wait_for_timeout(350)
+    await card('thread')
+    par = int(re.search(r'par (\d)', await body(pg)).group(1))
+    for _ in range(par):
+        await pg.get_by_role('button', name='Hint', exact=True).click()
+        side = re.sub('\u2060', '', await pg.get_by_role('status').first.inner_text()).replace('Try ', '')
+        await main.locator('section > button').filter(has_text=side).last.click(); await pg.wait_for_timeout(120)
+        # the target, or the mate the shortest answer goes through, is one of the squad: try them in order
+        await main.locator('section > button').first.click(); await pg.wait_for_timeout(120)
+    ok('the thread: hints lead through real squads', await main.locator('ol li').count() >= par)
+    await back.click(); await pg.wait_for_timeout(200)
+    await card('mystery')
+    for q in ['dupont', 'etzebeth', 'mccaw', 'lomu', 'sexton', 'wilkinson', 'carter']:
+        if not await main.locator('input').count(): break
+        await main.locator('input').fill(q); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(120)
+    ok('mystery career: ends within six guesses', 'share' in await body(pg)); await back.click(); await pg.wait_for_timeout(200)
+    ok('hub: a finished daily says so', re.search('done|got him', (await pg.locator('[data-extra="mystery"]').inner_text()).lower()) is not None)
+    await card('tee')
+    go = main.locator('button.w-full').last
+    await go.click()
+    for i in range(6):
+        await pg.wait_for_timeout(420); await go.click(); await pg.wait_for_timeout(420); await go.click(); await pg.wait_for_timeout(1300); await go.click()
+    await pg.wait_for_timeout(300)
+    ok('the tee: six kicks, one card', re.search(r'\d of 6, \d+ points', await body(pg)) is not None); await back.click(); await pg.wait_for_timeout(200)
+    await card('dynasty'); await main.locator('button').nth(1).click(); await pg.wait_for_timeout(300)
+    await pg.get_by_role('button', name='Play the season').click(); await pg.wait_for_timeout(400)
+    ok('dynasty: the first season is judged against its target', re.search('target (met|missed)', await body(pg)) is not None)
+    await pg.reload(); await pg.wait_for_timeout(500); await pg.locator('[data-action="extra"]').click(); await pg.wait_for_timeout(300)
+    ok('dynasty: survives a reload', 'resume:' in (await pg.locator('[data-extra="dynasty"]').inner_text()).lower())
+    await card('cup'); await main.locator('input').fill('leinster'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(300)
+    for _ in range(7):
+        b = pg.get_by_role('button', name=re.compile('^(Play|See how)'))
+        if not await b.count(): break
+        await b.first.click(); await pg.wait_for_timeout(200)
+    ok('legends cup: played to a champion', re.search('winner:|champions of all time', await body(pg)) is not None)
+    await no_overflow(pg, 'legends cup'); await no_raw_keys(pg, 'legends cup'); await back.click(); await pg.wait_for_timeout(200)
+    await card('clash'); await pg.get_by_role('button', name='Kick off').click(); await pg.wait_for_timeout(500)
+    ok('clash of eras: a score', re.search(r'\d+–\d+', await raw_text(pg)) is not None); await no_overflow(pg, 'clash'); await back.click(); await pg.wait_for_timeout(200)
+    await back.click(); await pg.wait_for_timeout(300)
+    ok('third half: back to home', await pg.locator('[data-action="extra"]').count() == 1)
+    await ctx.close()
+
 async def main():
     srv = serve()
     errs = []
@@ -718,6 +767,7 @@ async def main():
         if not only or 'practice' in only: await practice_rooms(browser, errs)
         if not only or 'live' in only: await live_rooms(browser, errs)
         if not only or 'live' in only or 'leave' in only: await partner_leaves(browser, errs)
+        if not only or 'extra' in only: await third_half(browser, errs)
         await browser.close()
     srv.shutdown()
     real = [e for e in errs if 'favicon' not in e]

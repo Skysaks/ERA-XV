@@ -25,7 +25,7 @@ export function verifyResult(tok: string, cfg: DraftConfig, exclude?: string[]):
   if (x.cfg.seed !== cfg.seed) return null;
   const rep = replay({ ...cfg, plan: x.cfg.plan }, x.picks, x.rerollRound, exclude);
   const prof = teamProfile(x.lineup, byKey, x.cfg.plan);
-  const season = simulateSeason(sideFromProfile('them', 'x', prof), cfg.seed, cfg.ruleset);
+  const season = simulateSeason(sideFromProfile('them', 'x', prof), cfg.seed, cfg.ruleset, '', cfg.engine);
   const lineupOk = x.lineup.filter(Boolean).every((k) => x.picks.includes(k!));
   return { pts: season.points, w: season.w, d: season.d, l: season.l, ok: (rep.ok || cfg.mode === 'shared') && lineupOk && season.points === x.points, picks: x.picks, lineup: x.lineup, plan: x.cfg.plan };
 }
@@ -324,7 +324,7 @@ export function useLive(opts: { kind: RoomKind; joinCode?: string; name: string;
     while (bd.round < ROUNDS) bd = pickOption(bd, botChoice(bd));
     botDrafts.current[i] = bd;
     const prof = teamProfile(bd.lineup, byKey, 'balanced');
-    const season = simulateSeason(sideFromProfile('bot', 'bot', prof), bd.cfg.seed, bd.cfg.ruleset);
+    const season = simulateSeason(sideFromProfile('bot', 'bot', prof), bd.cfg.seed, bd.cfg.ruleset, '', bd.cfg.engine);
     import('../game').then(({ tokenFor }) => {
       const tok = tokenFor({ state: bd, lineup: bd.lineup, plan: 'balanced' }, season.points, season.w, bots.current[i].name);
       bots.current[i] = { ...bots.current[i], phase: 'done', picks: bd.picks, result: { pts: season.points, w: season.w, d: season.d, l: season.l, tok } };

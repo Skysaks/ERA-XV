@@ -4,6 +4,7 @@ import {
 } from '../../engine/index';
 import { Button, Disclosure, Ord, Help, IconArrow, IconButton, IconHome, IconStar, IconTrophy, Panel, Screen } from '../components/ui';
 import { CompareTable } from '../components/compare';
+import { ParOfDraw } from './extra/ParOfDraw';
 import { ShareSheet, type ShareKind } from './Share';
 import { TeamSheet } from '../components/rugby';
 import { oppLabel, roleName, signed, upper } from '../format';
@@ -29,11 +30,12 @@ export function standingLabel(s: Season): string {
   return st === 'doorstep' || st === 'midtable' || st === 'bottom' || st === 'playoffs' ? `${ordinal(s.position)} · ${base}` : base;
 }
 /** kept for other screens (gallery, share) */
-export function Result({ result, name, fav, onFav, onHome, onAgain, onRunItBack, onAnalysis, compare, onRematch, buildUrl, autoShare, onName, next }: {
+export function Result({ result, name, fav, onFav, onHome, onAgain, onRunItBack, onAnalysis, compare, onRematch, buildUrl, autoShare, onName, next, onCup }: {
   result: GameResult; name: string; fav: boolean; onFav: () => void; onHome: () => void; onAgain: () => void; onRunItBack: () => void; onAnalysis: () => void;
   compare?: CompareView; onRematch?: () => void; buildUrl: (token: string) => string; autoShare?: boolean; onName?: (n: string) => void;
   /** what to play next (today's Daily, the weekly challenge) */
   next?: React.ReactNode;
+  onCup: () => void;
 }) {
   const { season, gauntlet, prof, session } = result;
   const mode = MODES[session.state.cfg.mode];
@@ -87,6 +89,8 @@ export function Result({ result, name, fav, onFav, onHome, onAgain, onRunItBack,
           </button>
         </div>
       </div>
+
+      <ParOfDraw key={result.id} result={result} onCup={onCup} />
 
       {next ? <div className="mt-5">{next}</div> : null}
 
@@ -179,9 +183,9 @@ function CompareBlock({ result, compare, name, onRematch, onShare }: { result: G
   const verdict = mine > theirs ? t('ch.youWin') : mine < theirs ? t('ch.theyWin', { name: compare.name }) : t('ch.deadHeat');
   const h = compare.h2h;
   const theirProf: TeamProfile = useMemo(() => teamProfile(compare.theirLineup, byKey, (compare.theirPlan ?? result.session.plan) as never), [compare]); // eslint-disable-line react-hooks/exhaustive-deps
-  const seed = result.session.state.cfg.seed;
-  const myTop = useMemo(() => staffPoints(result.prof, seed).strengths[0], [result, seed]);
-  const theirTop = useMemo(() => staffPoints(theirProf, seed).strengths[0], [theirProf, seed]);
+  const { seed, engine } = result.session.state.cfg;
+  const myTop = useMemo(() => staffPoints(result.prof, seed, engine).strengths[0], [result, seed]);
+  const theirTop = useMemo(() => staffPoints(theirProf, seed, engine).strengths[0], [theirProf, seed]);
   const s = result.season, ts = compare.theirSeason;
   return (
     <Panel className="animate-rise mt-4" tone={mine > theirs ? 'win' : mine < theirs ? 'loss' : undefined} label={t('ch.duelTitle')}>

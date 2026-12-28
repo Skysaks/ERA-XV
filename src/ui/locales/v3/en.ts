@@ -116,10 +116,10 @@ const en: Record<string, string> = {
   'duel.units.title': 'Unit by unit', 'duel.units.next': 'Standings next…',
 
   'settings.tips': 'Show the first-game tips again', 'settings.tipsReset': 'The tips will show in your next draft.',
-  'diag.title': 'Measurements (this device)',
+  'meter.title': 'Measurements (this device)',
   'diag.local': 'ERA XV records anonymous events on this device to measure how games flow: no name, no link, no address. Nothing is sent anywhere in this version.',
   'diag.remote': 'Anonymous events (no name, no link, no address) are sent to the game’s measurement endpoint and kept on this device.',
-  'diag.count_one': '1 event recorded', 'diag.count_other': '{n} events recorded', 'diag.count': '{n} events recorded',
+  'meter.count_one': '1 event recorded', 'meter.count_other': '{n} events recorded', 'meter.count': '{n} events recorded',
   'diag.funnel': 'How sessions flow', 'diag.copy': 'Copy the log', 'diag.clear': 'Clear',
   'diag.step.home': 'Home', 'diag.step.start': 'Draft started', 'diag.step.round5': 'Pick 5', 'diag.step.round10': 'Pick 10', 'diag.step.round15': 'Pick 15',
   'diag.step.simulation': 'Season simulated', 'diag.step.result': 'Result', 'diag.step.analysis': 'Debrief opened', 'diag.step.replay': 'Replay',

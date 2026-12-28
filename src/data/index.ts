@@ -5,10 +5,19 @@ import world from './teams/world';
 import clubsFr from './teams/clubs-fr';
 import clubsEn from './teams/clubs-en';
 import clubsSouth from './teams/clubs-south';
+import v3Nations from './teams/v3-nations';
+import v3Clubs from './teams/v3-clubs';
 
 export * from './schema';
 
-export const TEAMS: TeamEra[] = parseTeams([...south, ...north, ...world, ...clubsFr, ...clubsEn, ...clubsSouth]);
+export const TEAMS: TeamEra[] = parseTeams([...south, ...north, ...world, ...clubsFr, ...clubsEn, ...clubsSouth, ...v3Nations, ...v3Clubs]);
+/** The sides an engine version draws from: engine 1 = the 90 original team-eras, frozen. */
+const BY_ENGINE = new Map<number, TeamEra[]>();
+export function teamsFor(engine: number): TeamEra[] {
+  let ts = BY_ENGINE.get(engine);
+  if (!ts) { ts = TEAMS.filter((t) => (t.since ?? 1) <= engine); BY_ENGINE.set(engine, ts); }
+  return ts;
+}
 export const TEAM_BY_ID = new Map(TEAMS.map((t) => [t.id, t]));
 export const ALL_PLAYERS: PlayerEra[] = TEAMS.flatMap((t) => t.players);
 export const PLAYER_BY_KEY = new Map(ALL_PLAYERS.map((p) => [p.key, p]));
@@ -20,18 +29,30 @@ for (const p of ALL_PLAYERS) {
   VERSIONS.get(p.person)!.push(p);
 }
 
+const COUNT_BY_ENGINE = new Map<number, Map<string, number>>();
+/** how many versions of a person an engine knows */
+export function versionCount(person: string, engine: number): number {
+  let m = COUNT_BY_ENGINE.get(engine);
+  if (!m) {
+    m = new Map();
+    for (const t of teamsFor(engine)) for (const p of t.players) m.set(p.person, (m.get(p.person) ?? 0) + 1);
+    COUNT_BY_ENGINE.set(engine, m);
+  }
+  return m.get(person) ?? 1;
+}
+
 export const teamOf = (p: PlayerEra) => TEAM_BY_ID.get(p.teamEra)!;
 export const teamLabel = (t: TeamEra) => `${t.name} ${t.era}`;
 
 /* ------------------------------------------------ structured facts (sourced) */
 
-/** World Rugby (IRB) Player of the Year, 2001–2024 (not awarded in 2020). */
+/** World Rugby (IRB) Player of the Year, 2001–2026 (not awarded in 2020). */
 export const PLAYER_OF_THE_YEAR: Record<string, number[]> = {
   'keith-wood': [2001], 'fabien-galthie': [2002], 'jonny-wilkinson': [2003], 'schalk-burger': [2004],
   'dan-carter': [2005, 2012, 2015], 'richie-mccaw': [2006, 2009, 2010], 'bryan-habana': [2007], 'shane-williams': [2008],
   'thierry-dusautoir': [2011], 'kieran-read': [2013], 'brodie-retallick': [2014], 'beauden-barrett': [2016, 2017],
   'johnny-sexton': [2018], 'pieter-steph-du-toit': [2019, 2024], 'antoine-dupont': [2021], 'josh-van-der-flier': [2022],
-  'ardie-savea': [2023],
+  'ardie-savea': [2023], 'malcolm-marx': [2025], 'jordie-barrett': [2026],
 };
 
 /** Rugby World Cup finals (winner, runner-up, score). */
@@ -48,7 +69,7 @@ export const RWC_FINALS: { year: number; winner: string; runnerUp: string; score
   { year: 2023, winner: 'RSA', runnerUp: 'NZL', score: '12–11' },
 ];
 
-export type TitleKind = 'rwc' | 'gs' | 'euro' | 'super' | 'lions' | 'top14' | 'prem' | 'urc';
+export type TitleKind = 'rwc' | 'gs' | 'euro' | 'super' | 'lions' | 'top14' | 'prem' | 'urc' | 'nc';
 export function parseTitle(t: string): { kind: TitleKind; year: number } {
   const [k, y] = t.split(':');
   return { kind: k as TitleKind, year: Number(y) };
@@ -63,19 +84,20 @@ export const CLUB_TEAMS = TEAMS.filter((t) => t.kind === 'club');
 export const byBucket = (b: Bucket) => TEAMS.filter((t) => t.bucket === b);
 
 /** clubs with at least three eras → One Club */
-export const ONE_CLUB_KEYS: string[] = (() => {
+export const oneClubKeys = (teams: TeamEra[]): string[] => {
   const c = new Map<string, number>();
-  for (const t of CLUB_TEAMS) c.set(t.team, (c.get(t.team) ?? 0) + 1);
+  for (const t of teams.filter((x) => x.kind === 'club')) c.set(t.team, (c.get(t.team) ?? 0) + 1);
   return [...c.entries()].filter(([, n]) => n >= 3).map(([k]) => k).sort();
-})();
+};
+export const ONE_CLUB_KEYS: string[] = oneClubKeys(TEAMS);
 
 /** countries with enough history (national sides + clubs) → One Country */
-export const ONE_COUNTRY_KEYS = ['FRA', 'NZL', 'ENG', 'IRL', 'RSA', 'AUS', 'WAL'];
-export const teamsOfCountry = (c: string) => TEAMS.filter((t) => t.country === c);
-export const teamsOfClub = (k: string) => CLUB_TEAMS.filter((t) => t.team === k);
+export const ONE_COUNTRY_KEYS = ['FRA', 'NZL', 'ENG', 'IRL', 'RSA', 'AUS', 'WAL', 'SCO', 'ARG', 'FIJ'];
+export const teamsOfCountry = (c: string, teams: TeamEra[] = TEAMS) => teams.filter((t) => t.country === c);
+export const teamsOfClub = (k: string, teams: TeamEra[] = TEAMS) => teams.filter((t) => t.kind === 'club' && t.team === k);
 
 export const NATION_NAMES: Record<string, string> = {
   NZL: 'New Zealand', RSA: 'South Africa', AUS: 'Australia', FRA: 'France', ENG: 'England', IRL: 'Ireland', WAL: 'Wales',
   SCO: 'Scotland', ITA: 'Italy', ARG: 'Argentina', FIJ: 'Fiji', SAM: 'Samoa', TON: 'Tonga', JPN: 'Japan', GEO: 'Georgia',
-  CAN: 'Canada', USA: 'United States', ROU: 'Romania', LIO: 'British & Irish Lions',
+  CAN: 'Canada', USA: 'United States', ROU: 'Romania', LIO: 'British & Irish Lions', URU: 'Uruguay', POR: 'Portugal',
 };

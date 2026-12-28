@@ -29,6 +29,8 @@ import { PlayerSheet } from './screens/PlayerSheet';
 import { School } from './screens/School';
 import { Profile } from './screens/Profile';
 import { Archives } from './screens/Archives';
+import { Extra, type ExtraScreen } from './screens/extra/index';
+import { myFifteen, type Fifteen } from '../games/match';
 import { SettingsScreen } from './screens/Settings';
 import { ChallengeDetail, ChallengeIntro, ChallengesScreen, type DailyContext } from './screens/Challenges';
 import { Notice, type NoticeId } from './screens/Notice';
@@ -38,7 +40,7 @@ import { teamLabel } from './format';
 import { haptic, setFeel, tone } from './feel';
 
 type ScreenId = 'home' | 'modes' | 'clubhouse' | 'draft' | 'xv' | 'plan' | 'sim' | 'result' | 'analysis' | 'challenge' | 'challengeDetail' | 'challenges'
-  | 'profile' | 'archives' | 'school' | 'settings' | 'room' | 'notice';
+  | 'profile' | 'archives' | 'extra' | 'school' | 'settings' | 'room' | 'notice';
 
 const baseUrl = () => { try { return window.location.href.split('#')[0]; } catch { return ''; } };
 /** links meant for other people: the artifact's own claude.ai address when the page runs framed inside it */
@@ -100,6 +102,9 @@ function Game() {
   const [knowledge, setKnowledge] = useState<string | null>(null);
   const [shareFor, setShareFor] = useState<{ result: GameResult; kind: ShareKind } | null>(null);
   const [tick, bump] = useState(0);
+  /** Third Half: a stack of its own, so Back always returns where you came from */
+  const [extra, setExtra] = useState<{ stack: ExtraScreen[]; from: ScreenId; mine?: Fifteen }>({ stack: [{ id: 'hub' }], from: 'home' });
+  const [archivesFrom, setArchivesFrom] = useState<ScreenId>('home');
   const [modeChoice, setModeChoice] = useState<ModeId>(() => (['classic', 'iq'].includes(loadSettings().mode) ? loadSettings().mode : 'classic'));
   const factCount = useRef({ facts: 0 });
 
@@ -182,11 +187,11 @@ function Game() {
   /* ---------------------------------------------------------- draft */
   const start = useCallback((mode: ModeId, param?: string, o: {
     seed?: number; challenge?: ChallengeToken; challengeToken?: string; challengeDay?: string;
-    practiceFrom?: { picks: string[]; rerollRound: number; round: number; seed: number; plan: PlanId }; plan?: PlanId; intent?: 'challenge';
+    practiceFrom?: { picks: string[]; rerollRound: number; round: number; seed: number; engine: number; plan: PlanId }; plan?: PlanId; intent?: 'challenge';
   } = {}) => {
     const plan = o.plan ?? settings.plan;
     const today = todayKey();
-    const cfg = o.challenge ? { ...o.challenge.cfg } : makeConfig(mode, plan, settings.ruleset, param, o.seed ?? o.practiceFrom?.seed);
+    const cfg = o.challenge ? { ...o.challenge.cfg } : { ...makeConfig(mode, plan, settings.ruleset, param, o.seed ?? o.practiceFrom?.seed), ...(o.practiceFrom ? { engine: o.practiceFrom.engine } : {}) };
     let state = timed('draft', () => newDraft(cfg));
     let practice = false;
     if (o.practiceFrom) {
@@ -276,12 +281,12 @@ function Game() {
       const rep = replay(ch.cfg, ch.picks, ch.rerollRound);
       const theirProf = teamProfile(ch.lineup, byKey, ch.cfg.plan);
       const theirSide = sideFromProfile('them', ch.name || 'friend', theirProf);
-      const theirSeason = res.season ? simulateSeason(theirSide, ch.cfg.seed, ch.cfg.ruleset) : undefined;
+      const theirSeason = res.season ? simulateSeason(theirSide, ch.cfg.seed, ch.cfg.ruleset, '', ch.cfg.engine) : undefined;
       const mySide = sideFromProfile('you', 'you', res.prof);
       const h2h = simMatch(mySide, theirSide, `${ch.cfg.seed}:h2h`, { neutral: true, knockout: true });
       const cmp = rep.ok && res.season && theirSeason ? compareDrafts(
         { name: 'me', picks: session.state.picks, history: session.state.history, lineup: session.lineup, plan: session.plan, season: res.season },
-        { name: ch.name, picks: ch.picks, history: rep.state!.history, lineup: ch.lineup, plan: ch.cfg.plan, season: theirSeason }, ch.cfg.seed, ch.cfg.ruleset) : { diffs: [], decisive: undefined };
+        { name: ch.name, picks: ch.picks, history: rep.state!.history, lineup: ch.lineup, plan: ch.cfg.plan, season: theirSeason }, ch.cfg.seed, ch.cfg.ruleset, ch.cfg.engine) : { diffs: [], decisive: undefined };
       setCompare({ name: ch.name || t('ch.yourFriend'), theirPoints: theirSeason?.points ?? ch.points, theirSeason, theirLineup: ch.lineup, theirPlan: ch.cfg.plan, diffs: cmp.diffs, decisive: cmp.decisive, h2h });
     }
     setScreen(settings.sim === 'instant' ? 'result' : 'sim');
@@ -311,6 +316,18 @@ function Game() {
     if (screen === 'draft' && session && session.state.round > 0 && session.state.round < ROUNDS) { setConfirm(true); return; }
     setScreen('home'); setHash(null); setRoom(null);
   };
+  const openExtra = (first: ExtraScreen, from: ScreenId, mine?: Fifteen) => { track('extra_opened', { game: first.id }); setExtra({ stack: [first], from, mine }); setScreen('extra'); };
+  const goExtra = (s: ExtraScreen) => { track('extra_opened', { game: s.id }); setExtra((x) => ({ ...x, stack: [...x.stack, s] })); try { window.scrollTo(0, 0); } catch { /* ignore */ } };
+  const backExtra = () => {
+    if (extra.stack.length > 1) { setExtra({ ...extra, stack: extra.stack.slice(0, -1) }); try { window.scrollTo(0, 0); } catch { /* ignore */ } } else setScreen(extra.from);
+  };
+  /** the last finished XV on this device, with the plan it played */
+  const myLast = useMemo(() => {
+    if (screen !== 'extra') return null;
+    const logs = loadLogs();
+    for (let i = logs.length - 1; i >= 0 && i > logs.length - 6; i--) { const d = decodeChallenge(logs[i].token); if (d.ok && d.t.lineup.filter(Boolean).length === 15) return myFifteen(d.t.lineup, d.t.cfg.plan); }
+    return null;
+  }, [screen]);
   const favLog = (id: string) => { const logs = loadLogs().map((l) => (l.id === id ? { ...l, fav: !l.fav } : l)); saveLogs(logs); bump((x) => x + 1); };
   const isFav = result ? !!loadLogs().find((l) => l.id === result.id)?.fav : false;
   const buildUrl = (tok: string) => `${shareBase()}#${tok}`;
@@ -331,7 +348,7 @@ function Game() {
         <Home lang={lang} setLang={changeLang} mode={modeChoice} setMode={(m) => { setModeChoice(m); setSettings({ ...settings, mode: m }); track('mode_selected', { mode: m }); }}
           resume={resumeInfo} daily={daily} weeklyName={t(`weekly.${weeklyFor(new Date()).id}.name`)} toPlay={toPlay}
           onPlay={() => start(modeChoice)} onChallenge={() => start('classic', undefined, { intent: 'challenge' })} onClubhouse={() => setScreen('clubhouse')}
-          onArchives={() => setScreen('archives')} onProfile={() => { setProfileTab('stats'); setScreen('profile'); }}
+          onArchives={() => { setArchivesFrom('home'); setScreen('archives'); }} onExtra={() => openExtra({ id: 'hub' }, 'home')} onProfile={() => { setProfileTab('stats'); setScreen('profile'); }}
           onDaily={dailyActions.onPlay} onDailyShare={shareDaily} onDailyPractice={dailyActions.onPractice} onWeekly={() => start('weekly')}
           onModes={() => setScreen('modes')} onSchool={() => { setSchoolFocus(undefined); setScreen('school'); }} onSettings={() => setScreen('settings')}
           onResume={resume} onAbandon={abandon} />
@@ -386,19 +403,22 @@ function Game() {
           onRunItBack={() => { track('replay_started', { same: true }); start(result.session.state.cfg.mode, result.session.state.cfg.param, { seed: result.session.state.cfg.seed, plan: result.session.plan }); }}
           onAnalysis={() => { track('analysis_opened', { mode: result.session.state.cfg.mode }); setScreen('analysis'); }} compare={compare} autoShare={result.session.intent === 'challenge'}
           onRematch={compare ? () => { setPending(null); start('classic', undefined, { intent: 'challenge' }); } : undefined}
-          buildUrl={buildUrl} onName={setName}
+          buildUrl={buildUrl} onName={setName} onCup={() => openExtra({ id: 'cup' }, 'result', myFifteen(result.session.lineup, result.session.plan))}
           next={!inDaily && daily.status !== 'done' ? <DailyCard d={daily} resume={resumeInfo} compact {...dailyActions} /> : null} />
       ) : null;
       break;
     }
     case 'analysis':
-      view = result ? <Analysis result={result} onBack={() => setScreen('result')} onReplayFrom={(round) => { track('turning_point_replayed', { round }); start(result.session.state.cfg.mode, result.session.state.cfg.param, { practiceFrom: { picks: result.session.state.picks, rerollRound: result.session.state.rerollRound, round, seed: result.session.state.cfg.seed, plan: result.session.plan } }); }} /> : null;
+      view = result ? <Analysis result={result} onBack={() => setScreen('result')} onReplayFrom={(round) => { track('turning_point_replayed', { round }); start(result.session.state.cfg.mode, result.session.state.cfg.param, { practiceFrom: { picks: result.session.state.picks, rerollRound: result.session.state.rerollRound, round, seed: result.session.state.cfg.seed, engine: result.session.state.cfg.engine, plan: result.session.plan } }); }} /> : null;
       break;
     case 'profile':
       view = <Profile key={profileTab} initial={profileTab} onBack={() => setScreen('home')} onOpenGame={(l: GameLog) => openPast(l.token, { daily: l.daily, official: l.official })} />;
       break;
     case 'archives':
-      view = <Archives onBack={() => setScreen('home')} onInspect={setInspect} />;
+      view = <Archives onBack={() => setScreen(archivesFrom)} onInspect={setInspect} onClash={(id) => { if (archivesFrom === 'extra') { goExtra({ id: 'clash', b: id }); setScreen('extra'); } else openExtra({ id: 'clash', b: id }, 'archives'); }} />;
+      break;
+    case 'extra':
+      view = <Extra key={extra.stack.length} screen={extra.stack[extra.stack.length - 1]} go={goExtra} onBack={backExtra} mine={extra.mine ?? myLast} today={todayKey()} onArchives={() => { setArchivesFrom('extra'); setScreen('archives'); }} onInspect={setInspect} />;
       break;
     case 'school':
       view = <School onBack={() => setScreen('home')} focus={schoolFocus} />;

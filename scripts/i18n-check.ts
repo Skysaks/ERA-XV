@@ -55,7 +55,7 @@ for (const k of ['pick', 'positions', 'units', 'plan']) fam.push(`coach.${k}.tit
 for (const k of ['shield', 'invincible', 'centurion', 'perfection', 'packmaster', 'champagne', 'outsider', 'clubhouse', 'explorer', 'regular', 'purist', 'legendhunter']) fam.push(`ach.${k}.name`, `ach.${k}.desc`);
 for (const k of ['story', 'post']) fam.push(`share3.fmt.${k}`);
 for (const k of ['home', 'start', 'round5', 'round10', 'round15', 'simulation', 'result', 'analysis', 'replay', 'challenge', 'accepted', 'dailyViewed', 'dailyPlayed']) fam.push(`diag.step.${k}`);
-fam.push('diag.title', 'diag.count', 'archives.players', 'archives.teams');
+fam.push('meter.title', 'meter.count', 'archives.players', 'archives.teams');
 const missingFam = [...new Set(fam)].filter((k) => !(k in en));
 if (missingFam.length) { errors += missingFam.length; console.log('[families] missing in en:', missingFam.join(' ')); }
 const nats = new Set(ALL_PLAYERS.map((p) => p.nat));

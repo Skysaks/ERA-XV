@@ -4,33 +4,34 @@ import { place, teamProfile, type Lineup, type TeamProfile } from './team';
 import { byKey, expectedPoints, sideFromProfile, type Expected, type Season } from './season';
 import type { DraftState, Offer } from './draft';
 import type { Side } from './match';
+import { ENGINE_VERSION } from './version';
 
 const P = (k: string) => PLAYER_BY_KEY.get(k)!;
 
 export interface Eval { prof: TeamProfile; side: Side; exp: Expected }
-export function evaluate(lineup: Lineup, plan: PlanId, seed: number, ruleset: RulesetId, n = 40): Eval {
+export function evaluate(lineup: Lineup, plan: PlanId, seed: number, ruleset: RulesetId, n = 40, engine: number = ENGINE_VERSION): Eval {
   const prof = teamProfile(lineup, byKey, plan);
   const side = sideFromProfile('you', 'ERA XV', prof);
-  return { prof, side, exp: expectedPoints(side, seed, ruleset, n) };
+  return { prof, side, exp: expectedPoints(side, seed, ruleset, n, engine) };
 }
 
 /** Each game plan for these fifteen, ranked by expected points on this season's fixtures. */
-export function planOptions(lineup: Lineup, seed: number, ruleset: RulesetId, n = 30): { plan: PlanId; fit: number; exp: number }[] {
+export function planOptions(lineup: Lineup, seed: number, ruleset: RulesetId, n = 30, engine: number = ENGINE_VERSION): { plan: PlanId; fit: number; exp: number }[] {
   return PLANS.map((plan) => {
-    const e = evaluate(lineup, plan, seed, ruleset, n);
+    const e = evaluate(lineup, plan, seed, ruleset, n, engine);
     return { plan, fit: e.prof.fit, exp: e.exp.mean };
   }).sort((a, b) => b.exp - a.exp || b.fit - a.fit);
 }
 
 export interface Optimisation { lineup: Lineup; plan: PlanId; moves: number; fitFrom: number; fitTo: number; expFrom: number; expTo: number; changed: boolean }
-export function optimise(lineup: Lineup, plan: PlanId, seed: number, ruleset: RulesetId): Optimisation {
+export function optimise(lineup: Lineup, plan: PlanId, seed: number, ruleset: RulesetId, engine: number = ENGINE_VERSION): Optimisation {
   const players = SLOTS.map((s) => lineup[s.n]).filter(Boolean).map((k) => P(k!));
   const best = place(players);
-  const before = evaluate(lineup, plan, seed, ruleset, 30);
-  let bestPlan = plan, bestEval = evaluate(best, plan, seed, ruleset, 30);
+  const before = evaluate(lineup, plan, seed, ruleset, 30, engine);
+  let bestPlan = plan, bestEval = evaluate(best, plan, seed, ruleset, 30, engine);
   for (const p of PLANS) {
     if (p === plan) continue;
-    const e = evaluate(best, p, seed, ruleset, 30);
+    const e = evaluate(best, p, seed, ruleset, 30, engine);
     if (e.exp.mean > bestEval.exp.mean + 0.5) { bestEval = e; bestPlan = p; }
   }
   let moves = 0;
@@ -45,7 +46,7 @@ export interface TurningPoint { round: number; picked: PlayerEra; alt: PlayerEra
 /** Same XV with one pick changed (arranged at its best), same fixtures. Estimates, not certainty. */
 export function turningPoints(state: DraftState, lineup: Lineup, plan: PlanId, n = 24): TurningPoint[] {
   const seed = state.cfg.seed, rs = state.cfg.ruleset;
-  const base = evaluate(lineup, plan, seed, rs, n).exp.mean;
+  const base = evaluate(lineup, plan, seed, rs, n, state.cfg.engine).exp.mean;
   const out: TurningPoint[] = [];
   state.history.forEach((offer: Offer, r) => {
     const pickedKey = state.picks[r];
@@ -56,7 +57,7 @@ export function turningPoints(state: DraftState, lineup: Lineup, plan: PlanId, n
       if (state.picks.some((k) => P(k).person === altP.person)) continue;
       const players = state.picks.map((k, i) => (i === r ? altP : P(k)));
       const l = place(players);
-      const e = evaluate(l, plan, seed, rs, n).exp.mean;
+      const e = evaluate(l, plan, seed, rs, n, state.cfg.engine).exp.mean;
       const d = Math.round((e - base) * 10) / 10;
       if (!best || d > best.delta) best = { round: r + 1, picked: P(pickedKey), alt: altP, delta: d, estPts: e, actualEst: base };
     }
@@ -115,9 +116,9 @@ export function strongestWeakest(prof: TeamProfile): { strongest: Dim[]; weakest
 export interface CompareSide { name: string; picks: string[]; history: Offer[]; lineup: Lineup; plan: PlanId; season: Season }
 export interface PickDiff { round: number; yours: PlayerEra; theirs: PlayerEra; sameOffer: boolean; pts: number; axes: Dim[] }
 /** Where two drafts on the same seed split, and what each split was worth to YOUR season (estimate). */
-export function compareDrafts(me: CompareSide, them: CompareSide, seed: number, ruleset: RulesetId): { diffs: PickDiff[]; decisive?: PickDiff } {
+export function compareDrafts(me: CompareSide, them: CompareSide, seed: number, ruleset: RulesetId, engine: number = ENGINE_VERSION): { diffs: PickDiff[]; decisive?: PickDiff } {
   const diffs: PickDiff[] = [];
-  const base = evaluate(me.lineup, me.plan, seed, ruleset, 24);
+  const base = evaluate(me.lineup, me.plan, seed, ruleset, 24, engine);
   for (let r = 0; r < Math.min(me.picks.length, them.picks.length); r++) {
     if (me.picks[r] === them.picks[r]) continue;
     const yours = P(me.picks[r]), theirs = P(them.picks[r]);
@@ -126,7 +127,7 @@ export function compareDrafts(me: CompareSide, them: CompareSide, seed: number, 
     let axes: Dim[] = [];
     if (!me.picks.some((k) => P(k).person === theirs.person)) {
       const players = me.picks.map((k, i) => (i === r ? theirs : P(k)));
-      const alt = evaluate(place(players), me.plan, seed, ruleset, 24);
+      const alt = evaluate(place(players), me.plan, seed, ruleset, 24, engine);
       pts = Math.round(base.exp.mean - alt.exp.mean);
       axes = DIMS.filter((d) => Math.abs(base.prof.dims[d] - alt.prof.dims[d]) >= 1)
         .sort((a, b) => Math.abs(base.prof.dims[b] - alt.prof.dims[b]) - Math.abs(base.prof.dims[a] - alt.prof.dims[a])).slice(0, 2);

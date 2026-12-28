@@ -4,7 +4,7 @@
  * placement and plan once the draft is done, the challenge being answered, and the version stamp.
  */
 import {
-  CURRENT_VERSIONS, MODES, PLANS, ROUNDS, decodeChallenge, lineupIsLegal, replay, reroll, sameVersions, type Lineup, type PlanId,
+  MODES, PLANS, ROUNDS, decodeChallenge, lineupIsLegal, replay, reroll, sameVersions, stampFor, type Lineup, type PlanId,
 } from '../engine/index';
 import type { Session } from './game';
 import { loadResume, saveResume, type Resume } from './store';
@@ -14,7 +14,7 @@ export type Stage = 'draft' | 'sheet' | 'plan';
 export function snapshot(s: Session, stage: Stage, challengeToken?: string): Resume {
   return {
     v: 2, cfg: s.state.cfg, picks: s.state.picks, rerollRound: s.state.rerollRound, savedAt: Date.now(), daily: s.daily, official: s.official,
-    stage, lineup: stage === 'draft' ? undefined : s.lineup, plan: s.plan, challenge: challengeToken ?? s.challengeToken, intent: s.intent, versions: { ...CURRENT_VERSIONS },
+    stage, lineup: stage === 'draft' ? undefined : s.lineup, plan: s.plan, challenge: challengeToken ?? s.challengeToken, intent: s.intent, versions: stampFor(s.state.cfg.engine),
   };
 }
 

@@ -14,6 +14,7 @@ export function detectLang(): Lang {
   return 'en';
 }
 export const setLang = (l: Lang) => { current = l; try { document.documentElement.lang = l; } catch { /* ignore */ } };
+export const lang = (): Lang => current;
 export const dict = (l: Lang) => DICTS[l];
 
 type Vars = Record<string, string | number | undefined>;

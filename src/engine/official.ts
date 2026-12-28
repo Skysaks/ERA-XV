@@ -4,8 +4,8 @@
  * and nothing depends on the browser: a server can run this module unchanged (Node) to accept a result
  * into a leaderboard.
  */
-import { decodeChallenge, DATA_VERSION, type ChallengeToken, type DecodeError } from './challenge';
-import { ENGINE_VERSION, ROUNDS, replay, type DraftConfig } from './draft';
+import { decodeChallenge, DATA_VERSION, dataVersionFor, type ChallengeToken, type DecodeError } from './challenge';
+import { ENGINE_VERSION, ROUNDS, isReplayable, replay, type DraftConfig } from './draft';
 import { MODES, type ModeId } from './modes';
 import { SLOTS, type RulesetId } from './rugby';
 import { hashStr } from './rng';
@@ -19,14 +19,16 @@ export const MODES_VERSION = 1;
 
 export interface VersionStamp { engine: number; data: number; rules: number; modes: number }
 export const CURRENT_VERSIONS: VersionStamp = { engine: ENGINE_VERSION, data: DATA_VERSION, rules: RULES_VERSION, modes: MODES_VERSION };
+/** The stamp of a game drawn on a given engine (an old challenge answered today keeps the engine of its link). */
+export const stampFor = (engine: number): VersionStamp => ({ ...CURRENT_VERSIONS, engine, data: dataVersionFor(engine) });
 export const sameVersions = (v: Partial<VersionStamp> | undefined): boolean =>
-  !!v && v.engine === ENGINE_VERSION && v.data === DATA_VERSION && (v.rules ?? 1) === RULES_VERSION && (v.modes ?? 1) === MODES_VERSION;
+  !!v && v.engine !== undefined && isReplayable(v.engine) && v.data === dataVersionFor(v.engine) && (v.rules ?? 1) === RULES_VERSION && (v.modes ?? 1) === MODES_VERSION;
 
 /** The same 15 draws: mode + seed + parameter (the offers) and the ruleset (the season). The plan is a player choice. */
-export interface DrawSpec { mode: ModeId; seed: number; param?: string; ruleset: RulesetId }
-export const drawOf = (cfg: DraftConfig | DrawSpec): DrawSpec => ({ mode: cfg.mode, seed: cfg.seed >>> 0, param: cfg.param || undefined, ruleset: cfg.ruleset });
+export interface DrawSpec { mode: ModeId; seed: number; param?: string; ruleset: RulesetId; /** absent = engine 1 */ engine?: number }
+export const drawOf = (cfg: DraftConfig | DrawSpec): DrawSpec => ({ mode: cfg.mode, seed: cfg.seed >>> 0, param: cfg.param || undefined, ruleset: cfg.ruleset, engine: cfg.engine });
 export function drawId(d: DrawSpec): string {
-  return hashStr(`${d.mode}|${d.seed >>> 0}|${d.param ?? ''}|${d.ruleset}`).toString(36).padStart(7, '0').slice(-7);
+  return hashStr(`${d.mode}|${d.seed >>> 0}|${d.param ?? ''}|${d.ruleset}${(d.engine ?? 1) > 1 ? `|e${d.engine}` : ''}`).toString(36).padStart(7, '0').slice(-7);
 }
 export const sameDraw = (a: DrawSpec, b: DrawSpec) => drawId(drawOf(a)) === drawId(drawOf(b));
 
@@ -67,7 +69,7 @@ export function verifyGame(t: ChallengeToken, opts: { expect?: DrawSpec; exclude
     if (g.beaten !== t.points) return { ok: false, error: 'score_mismatch' };
     return { ok: true, game: { t, prof, gauntlet: g, points: g.beaten, max: g.max } };
   }
-  const season = simulateSeason(side, t.cfg.seed, t.cfg.ruleset);
+  const season = simulateSeason(side, t.cfg.seed, t.cfg.ruleset, '', t.cfg.engine);
   if (season.points !== t.points) return { ok: false, error: 'score_mismatch' };
   return { ok: true, game: { t, prof, season, points: season.points, max: season.max } };
 }
@@ -86,6 +88,6 @@ export function officialEntry(token: string, expect?: DrawSpec): { ok: true; ent
   const g = v.game;
   return {
     ok: true,
-    entry: { drawId: drawId(drawOf(g.t.cfg)), token, name: g.t.name.slice(0, 24), points: g.points, position: g.season?.position, fit: g.prof.fit, versions: CURRENT_VERSIONS },
+    entry: { drawId: drawId(drawOf(g.t.cfg)), token, name: g.t.name.slice(0, 24), points: g.points, position: g.season?.position, fit: g.prof.fit, versions: stampFor(g.t.cfg.engine) },
   };
 }
