@@ -41,7 +41,7 @@ Tout est dans le `localStorage` de l'appareil (espace `era-xv:`), exportable dep
 
 ### 3. Analytics distantes
 
-`ERA_ANALYTICS_URL=https://… npm run build` branche un envoi par lots (`sendBeacon`, repli `fetch keepalive`) sans fournisseur imposé. Dans l'artefact, la page ne peut joindre aucun autre hôte : les événements restent locaux. Événements : `home_view`, `game_started`, `draft_round_viewed`, `player_selected`, `draft_abandoned`, `draft_resumed`, `draft_completed`, `game_plan_selected`, `simulation_started`, `simulation_skipped`, `season_completed`, `playoffs_reached`, `champion`, `analysis_opened`, `turning_point_replayed`, `replay_started`, `challenge_created|shared|opened|accepted|completed`, `challenge_link_error`, `daily_viewed|started|completed`, `share_clicked|completed`, `profile_opened`, `archives_opened`, `clubhouse_opened`, `mode_selected`, `onboarding_step|skipped`, `achievement_unlocked`, `perf`, `error`. Les clés `name|token|email|url|link|text|nick` sont supprimées avant tout envoi.
+`ERA_ANALYTICS_URL=https://… npm run build` branche un envoi par lots (`sendBeacon`, repli `fetch keepalive`) sans fournisseur imposé. Dans l'artefact, la page ne peut joindre aucun autre hôte : les événements restent locaux. Événements : `home_view`, `game_started`, `draft_round_viewed`, `player_selected`, `draft_abandoned`, `draft_resumed`, `draft_completed`, `game_plan_selected`, `simulation_started`, `simulation_skipped`, `season_completed`, `playoffs_reached`, `champion`, `analysis_opened`, `turning_point_replayed`, `replay_started`, `challenge_created|shared|opened|accepted|completed`, `challenge_link_error`, `daily_viewed|started|completed`, `share_clicked|completed`, `profile_opened`, `archives_opened`, `extra_opened`, `clubhouse_opened`, `mode_selected`, `onboarding_step|skipped`, `achievement_unlocked`, `perf`, `error`. Les clés `name|token|email|url|link|text|nick` sont supprimées avant tout envoi.
 
 Entonnoir prêt (`funnel()`) : accueil → début → tour 5 → tour 10 → tour 15 → simulation → résultat → analyse / rejouer / défi → défi accepté ; Daily vu → Daily joué.
 
@@ -57,7 +57,7 @@ Les salons (Duel XV, Clubhouse Cup, Draft partagé, Vivier commun) reposent sur 
 
 ## Rareté de rencontre
 
-Mesure du directeur de draft réel (6 000 drafts classiques) : 5 % des versions les moins proposées sont « Rares », 1 % « Très rares ». Moyenne de note des versions rares : 84,6 contre 85,3 pour la base : rareté ≠ puissance. L'étiquette n'agit sur rien (tirages, notes, saisons) et n'apparaît que dans les modes à base complète, où la mesure est valable.
+Mesure du directeur de draft réel (6 000 drafts classiques) : 5 % des versions les moins proposées sont « Rares », 1 % « Très rares ». Moyenne de note des versions rares : 80,8 contre 84,3 pour la base (3.0) : une version rare est rarement une star. L'étiquette n'agit sur rien (tirages, notes, saisons) et n'apparaît que dans les modes à base complète, où la mesure est valable.
 
 Non activé volontairement : une pondération des tirages par rareté. Elle changerait les tirages de chaque graine (nouvelle version du moteur, tous les liens de défi invalidés, calibration à refaire) sans gain d'équité. À envisager seulement comme un mode événementiel dédié, après lancement.
 

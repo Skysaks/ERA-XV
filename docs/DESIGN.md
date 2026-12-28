@@ -63,6 +63,13 @@ Je drafte → je découvre mon XV → je simule → je comprends → je compare 
 
 - Variante EXPERT : banc de 8, répartitions 5–3 / 6–2, Bomb Squad.
 - Météo, blessures, arbitres, cartons, fatigue, coaching en match, minute par minute, gestion de club (finances, contrats, transferts).
-- Instantanés de données versionnés pour garder les anciens liens de défi jouables après une extension de la base.
 - Classements globaux / XV du jour partagé (capacité `db`).
 - Extension à 150–180 équipes-époques selon `src/data/README.md`.
+
+## 3.0 : la Troisième mi-temps
+
+- **Une porte, pas sept.** L'accueil ne gagne qu'une ligne ; les jeux du jour passent devant, les jeux longs derrière.
+- **Rien à apprendre avant de jouer.** Une phrase de règle par jeu, puis l'action. Dynastie affiche le gain de chaque recrue en points par match, et qui sort.
+- **Le Tee** dessine les poteaux à leur largeur angulaire réelle : un coup de pied de loin ou du bord paraît étroit parce qu'il l'est. Le vent se lit sur les flammes et en m/s.
+- **Retour** ramène toujours d'où l'on vient, y compris depuis un résultat.
+- **Progression séparée** (`era-xv:extra`) : elle ne peut pas abîmer le profil principal.
