@@ -1,0 +1,43 @@
+{
+  "id": "./",
+  "name": "ERA XV",
+  "short_name": "ERA XV",
+  "description": "Toutes les époques. Un seul XV. Une draft de quinze choix, une saison de rugby.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#07110e",
+  "theme_color": "#07110e",
+  "categories": [
+    "games",
+    "sports"
+  ],
+  "lang": "fr",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Daily",
+      "url": "./?mode=daily"
+    }
+  ]
+}
