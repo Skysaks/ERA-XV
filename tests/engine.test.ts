@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { TEAMS, TEAM_BY_ID, VERSIONS, PLAYER_BY_KEY, ONE_CLUB_KEYS, ONE_COUNTRY_KEYS, BUCKETS } from '../src/data/index';
+import { ALL_PLAYERS, TEAMS, TEAM_BY_ID, VERSIONS, PLAYER_BY_KEY, ONE_CLUB_KEYS, ONE_COUNTRY_KEYS, BUCKETS } from '../src/data/index';
 import {
   famKind, SLOTS, POSITIONS, MAX_POINTS, RULESETS, PLANS, famFactor,
   hungarian, place, teamProfile, posRating, emptyLineup,
@@ -36,7 +36,7 @@ describe('dataset', () => {
   });
   it('keeps one spelling per person and unique keys', () => {
     for (const [, vs] of VERSIONS) expect(new Set(vs.map((v) => v.name)).size).toBe(1);
-    expect(new Set(TEAMS.flatMap((t) => t.players.map((p) => p.key))).size).toBe(PLAYER_BY_KEY.size);
+    expect(new Set(TEAMS.flatMap((t) => t.players.map((p) => p.key))).size).toBe(ALL_PLAYERS.length);
   });
   it('separates homonyms (Richard Hill ×2, Jonathan Davies)', () => {
     expect(VERSIONS.has('richard-hill-9')).toBe(true);

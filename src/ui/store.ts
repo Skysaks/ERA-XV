@@ -1,4 +1,5 @@
 /** Per-viewer conveniences in browser storage. Every access is guarded: the game works without it. */
+import { currentId, currentKey } from '../data/index';
 import type { ModeId } from '../engine/modes';
 import type { PlanId, RulesetId } from '../engine/rugby';
 import type { Lang } from './i18n';
@@ -112,7 +113,17 @@ export interface Passport {
   versions: Record<string, [number, number]>;
   teams: string[]; nats: string[]; eras: string[];
 }
-export const loadPassport = (): Passport => ({ players: {}, versions: {}, teams: [], nats: [], eras: [], ...load<Partial<Passport>>('passport', {}) });
+/** Versions and sides met before a ratings revision count for the revised ones: nothing collected is lost. */
+function onCurrent(p: Passport): Passport {
+  if (p.teams.every((id) => currentId(id) === id) && Object.keys(p.versions).every((k) => currentKey(k) === k)) return p;
+  const versions: Passport['versions'] = {};
+  for (const [k, v] of Object.entries(p.versions)) {
+    const known = versions[currentKey(k)];
+    versions[currentKey(k)] = known ? (known.map((n, i) => n + (v[i] ?? 0)) as typeof v) : v;
+  }
+  return { ...p, versions, teams: [...new Set(p.teams.map(currentId))] };
+}
+export const loadPassport = (): Passport => onCurrent({ players: {}, versions: {}, teams: [], nats: [], eras: [], ...load<Partial<Passport>>('passport', {}) });
 export const savePassport = (p: Passport) => save('passport', p);
 
 /** An unfinished solo game: the draft, or a finished draft waiting on the match sheet or the game plan. */

@@ -1,6 +1,8 @@
 /** 3.0 strings: new nations, clubs, honours and themes. The Third Half has its own table (src/games/i18n.ts). */
 const en: Record<string, string> = {
   'nat.URU': 'Uruguay',
+  'nat.NAM': 'Namibia',
+  'nat.CHL': 'Chile',
   'nat.POR': 'Portugal',
   'nat.POL': 'Poland',
   'nat.CMR': 'Cameroon',

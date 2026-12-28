@@ -311,7 +311,7 @@ describe('dataset validation', () => {
   it('the shipped dataset has no error', () => {
     const r = validateDataset(TEAMS, { captains: CAPTAINS, potyYears: PLAYER_OF_THE_YEAR });
     expect(r.errors).toEqual([]);
-    expect(r.stats.versions).toBe(PLAYER_BY_KEY.size);
+    expect(r.stats.versions).toBe(TEAMS.reduce((n, t) => n + t.players.length, 0));
   });
   it('catches broken data instead of shipping it', () => {
     const t = TEAMS[0];

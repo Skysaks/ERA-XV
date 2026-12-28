@@ -64,7 +64,7 @@ export function playSeason(s: Session): { prof: TeamProfile; season?: Season; ga
   const prof = teamProfile(s.lineup, byKey, s.plan);
   const side = sideFromProfile('you', 'ERA XV', prof);
   if (MODES[s.state.cfg.mode].gauntlet) {
-    const g = timed('gauntlet', () => runGauntlet(side, s.state.cfg.seed));
+    const g = timed('gauntlet', () => runGauntlet(side, s.state.cfg.seed, '', s.state.cfg.engine));
     return { prof, gauntlet: g, points: g.beaten, max: g.max };
   }
   const season = timed('season', () => simulateSeason(side, s.state.cfg.seed, s.state.cfg.ruleset, '', s.state.cfg.engine));

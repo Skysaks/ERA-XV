@@ -23,7 +23,7 @@ export interface PoolFilter {
 export type ThemeGroup = 'region' | 'competition' | 'era' | 'honours' | 'twist';
 export interface ThemeDef { id: string; group: ThemeGroup; filter: PoolFilter; excludePoty?: boolean }
 
-const SOUTH = ['NZL', 'RSA', 'AUS', 'ARG', 'FIJ', 'SAM', 'TON', 'JPN', 'URU'];
+const SOUTH = ['NZL', 'RSA', 'AUS', 'ARG', 'FIJ', 'SAM', 'TON', 'JPN', 'URU', 'NAM', 'CHL'];
 const SIX = ['ENG', 'FRA', 'IRL', 'WAL', 'SCO', 'ITA', 'LIO'];
 
 export const THEMES = {
@@ -47,7 +47,7 @@ export const THEMES = {
   // 3.0
   celtic: { id: 'celtic', group: 'competition', filter: { comps: ['urc'] } },
   islands: { id: 'islands', group: 'region', filter: { countries: ['FIJ', 'SAM', 'TON'] } },
-  outsiders: { id: 'outsiders', group: 'twist', filter: { kinds: ['nation'], countries: ['ITA', 'ARG', 'FIJ', 'SAM', 'TON', 'JPN', 'GEO', 'CAN', 'ROU', 'URU', 'POR'] } },
+  outsiders: { id: 'outsiders', group: 'twist', filter: { kinds: ['nation'], countries: ['ITA', 'ARG', 'FIJ', 'SAM', 'TON', 'JPN', 'GEO', 'CAN', 'ROU', 'URU', 'POR', 'NAM', 'CHL'] } },
   season26: { id: 'season26', group: 'era', filter: { from: 2025 } },
   c21: { id: 'c21', group: 'era', filter: { from: 2000 } },
 } as const satisfies Record<string, ThemeDef>;

@@ -65,7 +65,7 @@ export function verifyGame(t: ChallengeToken, opts: { expect?: DrawSpec; exclude
   const prof = teamProfile(t.lineup, byKey, t.cfg.plan);
   const side = sideFromProfile('them', t.name || 'them', prof);
   if (MODES[t.cfg.mode]?.gauntlet) {
-    const g = runGauntlet(side, t.cfg.seed);
+    const g = runGauntlet(side, t.cfg.seed, '', t.cfg.engine);
     if (g.beaten !== t.points) return { ok: false, error: 'score_mismatch' };
     return { ok: true, game: { t, prof, gauntlet: g, points: g.beaten, max: g.max } };
   }

@@ -8,7 +8,7 @@
  * Nothing here changes a rating, a FIT or a season.
  */
 import type { PlayerEra } from '../data/schema';
-import { PLAYER_OF_THE_YEAR, TEAM_BY_ID } from '../data/index';
+import { PLAYER_OF_THE_YEAR, TEAM_BY_ID, rootId } from '../data/index';
 import { CAPTAINS } from '../data/captains';
 import { isForward, type Role } from './rugby';
 
@@ -29,7 +29,7 @@ export function traitsOf(p: PlayerEra): TraitId[] {
   const hit = CACHE.get(p.key);
   if (hit) return hit;
   const out: TraitId[] = [];
-  if (CAPTAINS[p.teamEra] === p.person) out.push('captain');
+  if (isCaptain(p)) out.push('captain');
   const team = TEAM_BY_ID.get(p.teamEra);
   const poty = PLAYER_OF_THE_YEAR[p.person];
   if (team && poty?.some((y) => y >= team.years[0] && y <= team.years[1])) out.push('poty');
@@ -42,4 +42,4 @@ export function traitsOf(p: PlayerEra): TraitId[] {
 }
 
 export const headlineTraits = (p: PlayerEra) => traitsOf(p).filter((x) => HEADLINE_TRAITS.includes(x));
-export const isCaptain = (p: PlayerEra) => CAPTAINS[p.teamEra] === p.person;
+export const isCaptain = (p: PlayerEra) => CAPTAINS[rootId(p.teamEra)] === p.person;

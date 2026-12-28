@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { TEAM_BY_ID, PLAYER_BY_KEY } from '../src/data/index';
+import { currentId, TEAM_BY_ID, PLAYER_BY_KEY } from '../src/data/index';
 import { CAPTAINS } from '../src/data/captains';
 import {
   ENGINE_VERSION, ROUNDS, PLANS, SEASON_GAMES, newDraft, pickOption, canStayInPosition, place, teamProfile, byKey, sideFromProfile, simulateSeason,
@@ -113,7 +113,7 @@ describe('draft insights', () => {
 describe('traits and responsibilities', () => {
   it('captains exist in their team-era', () => {
     for (const [team, person] of Object.entries(CAPTAINS)) {
-      const t = TEAM_BY_ID.get(team);
+      const t = TEAM_BY_ID.get(currentId(team));
       expect(t, team).toBeTruthy();
       expect(t!.players.some((p) => p.person === person), `${team} ${person}`).toBe(true);
     }

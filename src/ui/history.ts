@@ -83,7 +83,7 @@ export function resultFromChallenge(t: ChallengeToken, token: string, extra: Par
   const side = sideFromProfile('you', 'ERA XV', prof);
   const session: Session = { state: rep.state, lineup: t.lineup, plan: t.cfg.plan, reopened: true, ...extra };
   if (MODES[t.cfg.mode].gauntlet) {
-    const g = runGauntlet(side, t.cfg.seed);
+    const g = runGauntlet(side, t.cfg.seed, '', t.cfg.engine);
     return { id, session, prof, gauntlet: g, points: g.beaten, max: g.max, token, prevBest: 0, isNewBest: false, modeBest: false, unlocked: [] };
   }
   const season = simulateSeason(side, t.cfg.seed, t.cfg.ruleset, '', t.cfg.engine);

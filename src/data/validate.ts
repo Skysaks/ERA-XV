@@ -110,8 +110,9 @@ export function validateDataset(teams: TeamEra[], opts: { captains?: Record<stri
     if (countries.size > 1) warn('person.countries', person, `capped by ${[...countries].join(' and ')}: check eligibility`);
   }
   // structured facts must point at real data
+  const byRoot = new Map(teams.map((t) => [t.id.replace(/-r\d+$/, ''), t])); // captains are keyed by the id a side was first published under
   for (const [teamId, person] of Object.entries(opts.captains ?? {})) {
-    const t = teamOf.get(teamId);
+    const t = byRoot.get(teamId);
     if (!t) err('fact.captain', teamId, 'captain given for an unknown team-era');
     else if (!t.players.some((p) => p.person === person)) err('fact.captain', teamId, `captain ${person} is not in the squad`);
   }

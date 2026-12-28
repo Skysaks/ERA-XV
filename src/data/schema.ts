@@ -26,6 +26,8 @@ export interface TeamMeta {
   conf?: Confidence;
   /** first engine version that knows this side (default 1). Rows of an older engine are frozen: links replay on them. */
   since?: number;
+  /** last engine version that knew this version of the side; absent = the current one */
+  until?: number;
 }
 
 export interface PlayerEra {

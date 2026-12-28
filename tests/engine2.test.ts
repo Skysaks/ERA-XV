@@ -1,25 +1,28 @@
 /** Engine 2 (3.0): twice the sides, and every link made before it still plays exactly as it did. */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { TEAMS, teamsFor, versionCount } from '../src/data/index';
+import { PLAYER_BY_KEY, TEAMS, currentKey, rootId, teamsFor, versionCount } from '../src/data/index';
 import {
   DATA_VERSION, ENGINE_VERSION, MODES, ROUNDS, THEMES, byKey, canReroll, canStayInPosition, dataVersionFor, decodeChallenge, drawId, drawStrength, encodeChallenge, hashStr, leagueFor, newDraft,
   pickOption, poolFor, reroll, runGauntlet, sequence, sideFromProfile, simulateSeason, teamProfile, themeTeams, verifyToken, type DraftConfig, type ModeId, type ThemeId,
 } from '../src/engine/index';
 
-const GOLD = readFileSync(new URL('./fixtures/engine1.txt', import.meta.url), 'utf8').trim().split('\n').map((l) => l.split('|'));
+const gold = (engine: number) => readFileSync(new URL(`./fixtures/engine${engine}.txt`, import.meta.url), 'utf8').trim().split('\n').map((l) => l.split('|'));
 
-describe('engine 1 stays playable', () => {
-  it('keeps its data fingerprint for ever', () => {
+describe('older engines stay playable', () => {
+  it('keep their data fingerprints for ever', () => {
     expect(dataVersionFor(1)).toBe(54052);
+    expect(dataVersionFor(2)).toBe(18846);
+    expect(teamsFor(2).length).toBe(186);
     expect(teamsFor(1).length).toBe(90);
     expect(DATA_VERSION).not.toBe(54052);
   });
-  it('replays 126 drafts recorded on version 2.1: same offers, same score, same link', () => {
+  it.each([[1, '2.1'], [2, '3.0']])('engine %i replays 126 drafts recorded on version %s: same offers, same score, same link', (engine) => {
+    const GOLD = gold(engine);
     expect(GOLD.length).toBe(126);
     GOLD.forEach(([mode, param, offers, pts, fit, token], n) => {
       const i = n % 6, m = Math.floor(n / 6);
-      const cfg: DraftConfig = { seed: hashStr(`gold:${m}:${i}`) >>> 0, mode: mode as ModeId, param: param || undefined, plan: (['balanced', 'flair', 'pack'] as const)[i % 3], ruleset: i % 2 ? 'top14' : 'intl', engine: 1 };
+      const cfg: DraftConfig = { seed: hashStr(`gold:${m}:${i}`) >>> 0, mode: mode as ModeId, param: param || undefined, plan: (['balanced', 'flair', 'pack'] as const)[i % 3], ruleset: i % 2 ? 'top14' : 'intl', engine };
       let s = newDraft(cfg);
       const seen: string[] = [];
       while (s.offer) {
@@ -29,7 +32,7 @@ describe('engine 1 stays playable', () => {
       }
       const prof = teamProfile(s.lineup, byKey, cfg.plan);
       const side = sideFromProfile('you', 'x', prof);
-      const points = MODES[cfg.mode].gauntlet ? runGauntlet(side, cfg.seed).beaten : simulateSeason(side, cfg.seed, cfg.ruleset, '', 1).points;
+      const points = MODES[cfg.mode].gauntlet ? runGauntlet(side, cfg.seed, '', engine).beaten : simulateSeason(side, cfg.seed, cfg.ruleset, '', engine).points;
       expect([hashStr(seen.join(',')), points, prof.fit].join('|'), `${mode} ${param} ${i}`).toBe([offers, pts, fit].join('|'));
       expect(encodeChallenge({ cfg, picks: s.picks, rerollRound: s.rerollRound, lineup: s.lineup, points, wins: 3, name: 'Gold', rematch: false })).toBe(token);
       expect(verifyToken(token).ok, `${mode} ${param} ${i}`).toBe(true);
@@ -42,11 +45,13 @@ describe('engine 1 stays playable', () => {
   });
 });
 
-describe('engine 2', () => {
+describe('current engine', () => {
   const cfg = (seed: number, mode: ModeId = 'classic'): DraftConfig => ({ seed, mode, plan: 'balanced', ruleset: 'intl', engine: ENGINE_VERSION });
-  it('knows every side, and the new ones only', () => {
-    expect(teamsFor(2).length).toBe(TEAMS.length);
-    expect(TEAMS.length).toBeGreaterThanOrEqual(186);
+  it('knows every side once, in its latest version', () => {
+    expect(teamsFor(ENGINE_VERSION).length).toBe(TEAMS.length);
+    expect(TEAMS.length).toBeGreaterThanOrEqual(202);
+    expect(new Set(TEAMS.map((t) => rootId(t.id))).size).toBe(TEAMS.length);
+    for (const t of teamsFor(2)) for (const p of t.players) expect(PLAYER_BY_KEY.has(currentKey(p.key)), p.key).toBe(true);
     expect(versionCount('antoine-dupont', 2)).toBeGreaterThan(versionCount('antoine-dupont', 1));
   });
   it('leans to strong sides without shutting anyone out', () => {
@@ -56,7 +61,7 @@ describe('engine 2', () => {
     const sorted = TEAMS.slice().sort((a, b) => drawStrength(b) - drawStrength(a));
     const mean = (ts: typeof TEAMS) => ts.reduce((a, t) => a + (met.get(t.id) ?? 0), 0) / ts.length;
     expect(mean(sorted.slice(0, 30))).toBeGreaterThan(mean(sorted.slice(-30)) * 1.5);
-    expect(Math.min(...met.values())).toBeGreaterThan(20);
+    expect(Math.min(...met.values())).toBeGreaterThan(14);
   });
   it('a careful drafter always finishes with everyone in position', () => {
     for (const mode of ['classic', 'nations', 'champions'] as ModeId[]) for (let seed = 0; seed < 150; seed++) {

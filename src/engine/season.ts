@@ -1,4 +1,4 @@
-import { teamsFor, TEAM_BY_ID, PLAYER_BY_KEY, type TeamEra } from '../data/index';
+import { rootId, teamsFor, TEAM_BY_ID, PLAYER_BY_KEY, type TeamEra } from '../data/index';
 import { LEAGUE_SIZE, MAX_POINTS, RULESETS, type RulesetId, type PlanId } from './rugby';
 import { Rng } from './rng';
 import { ENGINE_VERSION } from './version';
@@ -264,12 +264,13 @@ export function quickPoints(you: Side, seed: number, rulesetId: RulesetId, luck 
 /* ------------------------------------------------------------ gauntlet */
 
 export const LEGEND_IDS = ['sam-1991', 'fra-1977', 'wal-1970s', 'lions-1971', 'aus-1991', 'nzl-1987', 'eng-2003', 'rsa-2019', 'toulouse-2024', 'nzl-2015'];
-export function legends(): TeamEra[] {
-  return LEGEND_IDS.map((id) => TEAM_BY_ID.get(id)!).filter(Boolean).sort((a, b) => teamSide(a).side.ovr - teamSide(b).side.ovr || a.id.localeCompare(b.id));
+export function legends(engine: number = ENGINE_VERSION): TeamEra[] {
+  const known = new Map(teamsFor(engine).map((t) => [rootId(t.id), t]));
+  return LEGEND_IDS.map((id) => known.get(id)!).filter(Boolean).sort((a, b) => teamSide(a).side.ovr - teamSide(b).side.ovr || a.id.localeCompare(b.id));
 }
 export interface GauntletRun { beaten: number; max: number; ties: { opp: string; oppName: string; pf: number; pa: number; tf: number; ta: number; et?: boolean; kc?: [number, number]; won: boolean }[] }
-export function runGauntlet(you: Side, seed: number, luck = ''): GauntletRun {
-  const ls = legends();
+export function runGauntlet(you: Side, seed: number, luck = '', engine: number = ENGINE_VERSION): GauntletRun {
+  const ls = legends(engine);
   const ties: GauntletRun['ties'] = [];
   let beaten = 0;
   for (let i = 0; i < ls.length; i++) {

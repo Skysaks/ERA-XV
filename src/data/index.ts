@@ -1,4 +1,5 @@
-import { parseTeams, type PlayerEra, type TeamEra, type Bucket } from './schema';
+import { parseTeams, type PlayerEra, type RawTeam, type TeamEra, type Bucket } from './schema';
+import { REVISIONS, REVISION_SINCE } from './revisions';
 import south from './teams/south';
 import north from './teams/north';
 import world from './teams/world';
@@ -7,20 +8,46 @@ import clubsEn from './teams/clubs-en';
 import clubsSouth from './teams/clubs-south';
 import v3Nations from './teams/v3-nations';
 import v3Clubs from './teams/v3-clubs';
+import v4 from './teams/v4';
 
 export * from './schema';
 
-export const TEAMS: TeamEra[] = parseTeams([...south, ...north, ...world, ...clubsFr, ...clubsEn, ...clubsSouth, ...v3Nations, ...v3Clubs]);
+const REVISED = `-r${REVISION_SINCE}`;
+/** The id a side was first published under: captains, legends and saved games are keyed by it. */
+export const rootId = (id: string): string => (id.endsWith(REVISED) ? id.slice(0, -REVISED.length) : id);
+/** Today's version of a side, from any of its ids. */
+export const currentId = (id: string): string => (REVISIONS[rootId(id)] === undefined ? id : rootId(id) + REVISED);
+/** The same for a player version ("side:person"). */
+export const currentKey = (key: string): string => { const at = key.indexOf(':'); return currentId(key.slice(0, at)) + key.slice(at); };
+
+function revise(raw: RawTeam): RawTeam[] {
+  const letters = REVISIONS[raw.meta.id];
+  if (letters === undefined) return [raw];
+  let i = 0;
+  const body = raw.body.split('\n').map((line) => {
+    if (!line.trim() || line.trim().startsWith('#')) return line;
+    const parts = line.split('|');
+    parts[2] = ` ${Number(parts[2]) + letters.charCodeAt(i++) - 109} `;
+    return parts.join('|');
+  }).join('\n');
+  if (i !== letters.length) throw new Error(`Revision of ${raw.meta.id} does not match its squad`);
+  return [{ ...raw, meta: { ...raw.meta, until: REVISION_SINCE - 1 } }, { meta: { ...raw.meta, id: raw.meta.id + REVISED, since: REVISION_SINCE }, body }];
+}
+
+/** Every side ever published, superseded versions included (old links need them). */
+const ALL_TEAMS: TeamEra[] = parseTeams([...south, ...north, ...world, ...clubsFr, ...clubsEn, ...clubsSouth, ...v3Nations, ...v3Clubs, ...v4].flatMap(revise));
+/** The sides as they stand today. */
+export const TEAMS: TeamEra[] = ALL_TEAMS.filter((t) => t.until === undefined);
 /** The sides an engine version draws from: engine 1 = the 90 original team-eras, frozen. */
 const BY_ENGINE = new Map<number, TeamEra[]>();
 export function teamsFor(engine: number): TeamEra[] {
   let ts = BY_ENGINE.get(engine);
-  if (!ts) { ts = TEAMS.filter((t) => (t.since ?? 1) <= engine); BY_ENGINE.set(engine, ts); }
+  if (!ts) { ts = ALL_TEAMS.filter((t) => (t.since ?? 1) <= engine && (t.until ?? Infinity) >= engine); BY_ENGINE.set(engine, ts); }
   return ts;
 }
-export const TEAM_BY_ID = new Map(TEAMS.map((t) => [t.id, t]));
+export const TEAM_BY_ID = new Map(ALL_TEAMS.map((t) => [t.id, t]));
 export const ALL_PLAYERS: PlayerEra[] = TEAMS.flatMap((t) => t.players);
-export const PLAYER_BY_KEY = new Map(ALL_PLAYERS.map((p) => [p.key, p]));
+export const PLAYER_BY_KEY = new Map(ALL_TEAMS.flatMap((t) => t.players).map((p) => [p.key, p]));
 
 /** every version of a person across team-eras */
 export const VERSIONS = new Map<string, PlayerEra[]>();
@@ -99,5 +126,5 @@ export const teamsOfClub = (k: string, teams: TeamEra[] = TEAMS) => teams.filter
 export const NATION_NAMES: Record<string, string> = {
   NZL: 'New Zealand', RSA: 'South Africa', AUS: 'Australia', FRA: 'France', ENG: 'England', IRL: 'Ireland', WAL: 'Wales',
   SCO: 'Scotland', ITA: 'Italy', ARG: 'Argentina', FIJ: 'Fiji', SAM: 'Samoa', TON: 'Tonga', JPN: 'Japan', GEO: 'Georgia',
-  CAN: 'Canada', USA: 'United States', ROU: 'Romania', LIO: 'British & Irish Lions', URU: 'Uruguay', POR: 'Portugal',
+  CAN: 'Canada', USA: 'United States', ROU: 'Romania', LIO: 'British & Irish Lions', URU: 'Uruguay', POR: 'Portugal', NAM: 'Namibia', CHL: 'Chile',
 };
